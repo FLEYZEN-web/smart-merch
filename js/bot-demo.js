@@ -13,6 +13,58 @@
   if (!chat || !shareBtn) return;
 
   let contactShared = false;
+  let pendingTimers = [];
+
+  function schedule(fn, delay) {
+    const id = setTimeout(function () {
+      pendingTimers = pendingTimers.filter(function (item) {
+        return item !== id;
+      });
+      fn();
+    }, delay);
+    pendingTimers.push(id);
+    return id;
+  }
+
+  function clearPendingTimers() {
+    pendingTimers.forEach(function (id) {
+      clearTimeout(id);
+    });
+    pendingTimers = [];
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(
+        function () {
+          return true;
+        },
+        function () {
+          return fallbackCopy(text);
+        }
+      );
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
+  function fallbackCopy(text) {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    document.body.removeChild(textarea);
+    return ok;
+  }
 
   function nowTime() {
     return new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
@@ -27,6 +79,7 @@
   }
 
   function renderInitial() {
+    clearPendingTimers();
     contactShared = false;
     shareBtn.disabled = false;
     shareBtn.textContent = 'Поділитися контактом →';
@@ -50,7 +103,7 @@
 
     appendMessage('user', '📱 +380 (67) 123-45-67<br>Олена • Контакт передано');
 
-    setTimeout(function () {
+    schedule(function () {
       appendMessage(
         'bot',
         'Дякуємо! Ваш бонус — <strong>10% знижки</strong>. Покажіть цей промокод під час покупки:' +
@@ -66,13 +119,14 @@
     const copyBtn = event.target.closest('[data-copy-promo]');
     if (!copyBtn) return;
     const code = copyBtn.getAttribute('data-copy-promo');
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(code).catch(function () {});
-    }
-    copyBtn.textContent = 'Скопійовано ✓';
-    setTimeout(function () {
-      copyBtn.textContent = 'Скопіювати';
-    }, 1800);
+    copyText(code).then(function (ok) {
+      copyBtn.textContent = ok ? 'Скопійовано ✓' : 'Скопіюйте вручну';
+      schedule(function () {
+        if (copyBtn.isConnected) {
+          copyBtn.textContent = 'Скопіювати';
+        }
+      }, 1800);
+    });
   });
 
   quickBtns.forEach(function (btn) {
@@ -80,7 +134,7 @@
       const action = btn.getAttribute('data-bot-quick');
       appendMessage('user', btn.textContent.trim());
 
-      setTimeout(function () {
+      schedule(function () {
         if (action === 'catalog') {
           appendMessage(
             'bot',

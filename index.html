@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SMART MERCH — Фізичний мерч × Цифрові можливості</title>
   <meta name="description" content="Створюємо розумні фізичні речі з NFC та QR-технологіями, які перетворюють звичайний подарунок на новий канал залучення клієнтів.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080a08'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Inter,sans-serif' font-weight='800' font-size='28' fill='%23c6ff36'%3ESM%3C/text%3E%3C/svg%3E">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="SMART MERCH — Фізичний мерч × Цифрові можливості">
+  <meta property="og:description" content="Розумні фізичні речі з NFC та QR-технологіями, які перетворюють подарунок на новий канал залучення клієнтів.">
+  <meta property="og:image" content="images/hero-nfc.jpg">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -448,7 +453,7 @@
               <div id="calcFormula" class="calc-result__formula">100 × 5% × 1 000 грн = 5 000 грн</div>
               <p id="calcClients" class="calc-result__clients">Орієнтовно <strong>5 клієнтів</strong> зі 100 розданих брелоків</p>
 
-              <a class="btn btn--primary btn--full" href="#contacts">
+              <a id="calcOrderBtn" class="btn btn--primary btn--full" href="#contacts">
                 Замовити розрахунок тиражу →
               </a>
             </div>
@@ -603,28 +608,28 @@
           <div class="footer__group">
             <p class="footer__label">Продукти</p>
             <ul class="footer__list">
-              <li><button class="footer__link" type="button" style="background:none;border:0;padding:0;cursor:pointer;" data-modal-open="comb">Металевий гребінець</button></li>
-              <li><button class="footer__link" type="button" style="background:none;border:0;padding:0;cursor:pointer;" data-modal-open="opener">Брелок-відкривачка</button></li>
-              <li><button class="footer__link" type="button" style="background:none;border:0;padding:0;cursor:pointer;" data-modal-open="freshener">Автомобільний ароматизатор</button></li>
+              <li><button class="footer__link footer__link--btn" type="button" data-modal-open="comb">Металевий гребінець</button></li>
+              <li><button class="footer__link footer__link--btn" type="button" data-modal-open="opener">Брелок-відкривачка</button></li>
+              <li><button class="footer__link footer__link--btn" type="button" data-modal-open="freshener">Автомобільний ароматизатор</button></li>
             </ul>
           </div>
 
           <div class="footer__group">
             <p class="footer__label">Будьмо на зв’язку</p>
-            <a class="footer__telegram" href="#contacts">Telegram ↗</a>
+            <a class="footer__telegram" href="https://t.me/SmartMerchOfficialBot" target="_blank" rel="noopener noreferrer">Telegram ↗</a>
             <p class="footer__handle">@SmartMerchOfficialBot</p>
           </div>
         </div>
 
         <div class="footer__legal">
           <p>© 2026 SMART MERCH. Усі права захищені.</p>
-          <a class="footer__link" href="#contacts">Політика конфіденційності</a>
+          <button class="footer__link footer__link--btn" type="button" data-privacy-open>Політика конфіденційності</button>
         </div>
       </div>
     </footer>
 
     <!-- Floating Telegram Button -->
-    <a class="floating-tg" href="#contacts" aria-label="Зв’язатися в Telegram">
+    <a class="floating-tg" href="https://t.me/SmartMerchOfficialBot" target="_blank" rel="noopener noreferrer" aria-label="Зв’язатися в Telegram">
       <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#c6ff36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
         <path d="m21.854 2.147-10.94 10.939" />
@@ -662,7 +667,7 @@
             <span class="modal-pricing-label">Орієнтовна ціна</span>
             <span id="modalPrice" class="modal-price-value"></span>
           </div>
-          <div style="text-align: right;">
+          <div class="modal-pricing-bar__status">
             <span class="modal-pricing-label">Статус</span>
             <span id="modalStock" class="modal-stock-status"></span>
           </div>
@@ -678,6 +683,38 @@
         <div class="modal-actions">
           <button type="button" id="modalOrderBtn" class="btn btn--primary">Замовити концепт →</button>
           <button type="button" id="modalActionCloseBtn" class="btn btn--secondary">Закрити</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRIVACY POLICY MODAL -->
+  <div id="privacyModal" class="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="privacyTitle">
+    <div id="privacyModalWindow" class="modal-window">
+      <div class="modal-drag-handle" aria-hidden="true"></div>
+
+      <button type="button" id="privacyCloseBtn" class="modal-close-btn" aria-label="Закрити вікно політики конфіденційності">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+
+      <div class="modal-details">
+        <div>
+          <p class="modal-details__rubric">Юридична інформація</p>
+          <h2 id="privacyTitle" class="modal-details__title">Політика конфіденційності</h2>
+        </div>
+
+        <p class="modal-description">
+          SMART MERCH поважає конфіденційність відвідувачів сайту. Ця демонстраційна сторінка не передає і не зберігає персональні дані на сторонніх серверах.
+        </p>
+        <p class="modal-description">
+          У робочій версії сайту контактні дані (ім'я, ніша бізнесу, телефон або Telegram) використовуються виключно для підготовки концепту мерчу та зворотного зв'язку за вашим запитом і не передаються третім особам.
+        </p>
+
+        <div class="modal-actions">
+          <button type="button" id="privacyActionCloseBtn" class="btn btn--primary">Зрозуміло</button>
         </div>
       </div>
     </div>

@@ -45,32 +45,110 @@
     input.setAttribute('aria-invalid', 'false');
   }
 
-  function formatUkrainianPhone(raw) {
+  function formatUkrainianPhone(raw, isDeleting) {
     let digits = raw.replace(/\D/g, '');
-    if (!digits) return '';
-    if (digits.startsWith('0')) digits = '38' + digits;
-    else if (digits.startsWith('80')) digits = '3' + digits;
-    else if (!digits.startsWith('380')) digits = '380' + digits;
+    if (!digits) {
+      return raw.trim() === '+' ? '+' : '';
+    }
+
+    let addedPrefixDigits = 0;
+
+    if (!isDeleting) {
+      if (digits.startsWith('0')) {
+        digits = '38' + digits;
+        addedPrefixDigits = 2;
+      } else if (digits.startsWith('80')) {
+        digits = '3' + digits;
+        addedPrefixDigits = 1;
+      } else if (digits.length === 1 && digits !== '3' && digits !== '8') {
+        digits = '380' + digits;
+        addedPrefixDigits = 3;
+      } else if (digits.length === 2 && digits !== '38') {
+        digits = '380' + digits;
+        addedPrefixDigits = 3;
+      } else if (digits.length >= 3 && !digits.startsWith('380')) {
+        digits = '380' + digits;
+        addedPrefixDigits = 3;
+      }
+    }
 
     digits = digits.substring(0, 12);
 
-    let out = '+380';
+    let out = '+' + digits.substring(0, 3);
     if (digits.length > 3) out += ' (' + digits.substring(3, 5);
-    if (digits.length >= 5) out += ') ' + digits.substring(5, 8);
-    if (digits.length >= 8) out += '-' + digits.substring(8, 10);
-    if (digits.length >= 10) out += '-' + digits.substring(10, 12);
-    return out;
+    if (digits.length > 5) out += ') ' + digits.substring(5, 8);
+    if (digits.length > 8) out += '-' + digits.substring(8, 10);
+    if (digits.length > 10) out += '-' + digits.substring(10, 12);
+
+    return { formatted: out, addedPrefixDigits: addedPrefixDigits };
   }
 
+  function caretPosForDigitIndex(formatted, digitCount) {
+    if (digitCount <= 0) return formatted.startsWith('+') ? 1 : 0;
+    let seen = 0;
+    for (let i = 0; i < formatted.length; i += 1) {
+      if (/\d/.test(formatted[i])) {
+        seen += 1;
+        if (seen === digitCount) {
+          return i + 1;
+        }
+      }
+    }
+    return formatted.length;
+  }
+
+  // Allow smooth Backspace across formatting punctuation
+  contactInput.addEventListener('keydown', function (event) {
+    if (event.key !== 'Backspace') return;
+    const val = contactInput.value;
+    if (val.trim().startsWith('@')) return;
+
+    const start = contactInput.selectionStart;
+    const end = contactInput.selectionEnd;
+    if (start !== end || start <= 0) return;
+
+    const prevChar = val[start - 1];
+    if (prevChar === ')' || prevChar === '(' || prevChar === '-' || prevChar === ' ') {
+      let digitIdx = start - 1;
+      while (digitIdx >= 0 && !/\d/.test(val[digitIdx])) {
+        digitIdx -= 1;
+      }
+      if (digitIdx >= 0) {
+        event.preventDefault();
+        const nextRaw = val.slice(0, digitIdx) + val.slice(start);
+        const digitsBefore = val.slice(0, digitIdx).replace(/\D/g, '').length;
+        const result = formatUkrainianPhone(nextRaw, true);
+        const formatted = typeof result === 'string' ? result : result.formatted;
+        contactInput.value = formatted;
+        const nextPos = caretPosForDigitIndex(formatted, digitsBefore);
+        contactInput.setSelectionRange(nextPos, nextPos);
+        clearFieldState(contactInput);
+      }
+    }
+  });
+
   // Format as UA phone only when user types digits or "+" (leave @username intact)
-  contactInput.addEventListener('input', function () {
+  contactInput.addEventListener('input', function (event) {
     const val = contactInput.value;
     if (!val.trim()) {
       clearFieldState(contactInput);
       return;
     }
     if (!val.trim().startsWith('@') && /^[+\d(\s)-]+$/.test(val)) {
-      contactInput.value = formatUkrainianPhone(val);
+      const isDeleting =
+        event.inputType === 'deleteContentBackward' || event.inputType === 'deleteContentForward';
+      const caret = contactInput.selectionStart || val.length;
+      const digitsBeforeCaret = val.slice(0, caret).replace(/\D/g, '').length;
+
+      const result = formatUkrainianPhone(val, isDeleting);
+      if (typeof result === 'string') {
+        contactInput.value = result;
+      } else {
+        contactInput.value = result.formatted;
+        const targetDigits = digitsBeforeCaret + result.addedPrefixDigits;
+        const nextPos = caretPosForDigitIndex(result.formatted, targetDigits);
+        contactInput.setSelectionRange(nextPos, nextPos);
+      }
     }
     clearFieldState(contactInput);
   });
@@ -110,7 +188,7 @@
       return true;
     }
     const digits = val.replace(/\D/g, '');
-    if (digits.length !== 12) {
+    if (digits.length !== 12 || !digits.startsWith('380')) {
       setFieldState(contactInput, false, 'Введіть повний номер у форматі +380 (XX) XXX-XX-XX або @username');
       return false;
     }
@@ -124,6 +202,17 @@
   nicheSelect.addEventListener('change', function () {
     clearFieldState(nicheSelect);
   });
+
+  let submitTimer = null;
+
+  function cancelPendingSubmit() {
+    if (submitTimer !== null) {
+      clearTimeout(submitTimer);
+      submitTimer = null;
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Надіслати →';
+    }
+  }
 
   form.addEventListener('submit', function (event) {
     event.preventDefault();
@@ -139,10 +228,12 @@
     }
 
     // Loading state -> Success banner
+    cancelPendingSubmit();
     submitBtn.disabled = true;
     submitBtn.textContent = 'Надсилаємо...';
 
-    setTimeout(function () {
+    submitTimer = setTimeout(function () {
+      submitTimer = null;
       submitBtn.disabled = false;
       submitBtn.textContent = 'Надіслати →';
       form.hidden = true;
@@ -154,19 +245,26 @@
 
   if (resetBtn) {
     resetBtn.addEventListener('click', function () {
+      cancelPendingSubmit();
       form.reset();
       clearFieldState(nameInput);
       clearFieldState(nicheSelect);
       clearFieldState(contactInput);
+      if (contextPill) contextPill.hidden = true;
       if (successBox) successBox.hidden = true;
       form.hidden = false;
       nameInput.focus();
     });
   }
 
-  // Listen for pre-fill events from Catalog cards, Product Modals, or Quiz
+  // Listen for pre-fill events from Catalog cards, Product Modals, Calculator, or Quiz
   document.addEventListener('smartmerch:prefill-order', function (event) {
     const detail = event.detail || {};
+    cancelPendingSubmit();
+    if (form.hidden) {
+      form.hidden = false;
+      if (successBox) successBox.hidden = true;
+    }
     if (detail.niche && nicheSelect.querySelector('option[value="' + detail.niche + '"]')) {
       nicheSelect.value = detail.niche;
       clearFieldState(nicheSelect);

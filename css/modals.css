@@ -135,6 +135,10 @@
   border-radius: var(--radius-md);
 }
 
+.modal-pricing-bar__status {
+  text-align: right;
+}
+
 .modal-pricing-label {
   display: block;
   font-size: 11px;

@@ -855,11 +855,23 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--color-border);
+  height: 28px;
+  padding: 0;
+  background: transparent;
   outline: none;
   cursor: pointer;
+}
+
+.calc-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--color-accent) 0%,
+    var(--color-accent) var(--range-pct, 0%),
+    var(--color-border) var(--range-pct, 0%),
+    var(--color-border) 100%
+  );
 }
 
 .calc-range::-webkit-slider-thumb {
@@ -867,6 +879,7 @@
   appearance: none;
   width: 22px;
   height: 22px;
+  margin-top: -8px;
   border-radius: 50%;
   background: var(--color-accent);
   border: 3px solid var(--color-background);
@@ -877,6 +890,18 @@
 
 .calc-range::-webkit-slider-thumb:hover {
   transform: scale(1.12);
+}
+
+.calc-range::-moz-range-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.calc-range::-moz-range-progress {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
 }
 
 .calc-range::-moz-range-thumb {
@@ -1412,6 +1437,14 @@
   transition: color var(--transition-fast);
 }
 
+.footer__link--btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
 .footer__link:hover {
   color: var(--color-text-primary);
 }
@@ -1482,9 +1515,19 @@
 /* ==========================================================================
    RESPONSIVE BREAKPOINTS (Tablet <= 1023px, Mobile <= 599px)
    ========================================================================== */
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
+  .hero__inner {
+    gap: 32px;
+  }
+
   .hero__content {
-    flex: 0 0 520px;
+    flex: 1 1 460px;
+    max-width: 500px;
+  }
+
+  .hero__media {
+    flex: 1 1 380px;
+    height: 520px;
   }
 
   .quiz__card {
@@ -1564,7 +1607,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 960px) {
   .header__cta {
     display: none;
   }
@@ -1660,6 +1703,10 @@
 
   .footer__top {
     grid-template-columns: 1fr;
+  }
+
+  .footer__inner {
+    padding-bottom: 88px;
   }
 
   .footer__legal {

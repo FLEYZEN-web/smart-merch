@@ -30,13 +30,28 @@
     });
   });
 
+  // Close mobile menu when clicking outside the header
+  document.addEventListener('click', function (event) {
+    if (header.classList.contains('is-open') && !header.contains(event.target)) {
+      setMenuOpen(false);
+    }
+  });
+
+  // Reset mobile menu state when resizing to desktop width
+  window.addEventListener('resize', function () {
+    if (window.innerWidth > 960 && header.classList.contains('is-open')) {
+      setMenuOpen(false);
+    }
+  });
+
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && header.classList.contains('is-open')) {
       setMenuOpen(false);
     }
   });
 
-  // Active nav highlight on scroll
+  // Active nav highlight on scroll (including clearing state in #hero)
+  const heroSection = document.getElementById('hero');
   const sections = Array.from(navLinks)
     .map(function (link) {
       const id = link.getAttribute('href').slice(1);
@@ -44,14 +59,18 @@
     })
     .filter(Boolean);
 
+  if (heroSection) {
+    sections.unshift(heroSection);
+  }
+
   if ('IntersectionObserver' in window && sections.length > 0) {
     const observer = new IntersectionObserver(
       function (entries) {
         entries.forEach(function (entry) {
           if (entry.isIntersecting) {
-            const activeId = '#' + entry.target.id;
+            const activeId = entry.target.id === 'hero' ? '' : '#' + entry.target.id;
             navLinks.forEach(function (link) {
-              link.classList.toggle('is-active', link.getAttribute('href') === activeId);
+              link.classList.toggle('is-active', activeId !== '' && link.getAttribute('href') === activeId);
             });
           }
         });

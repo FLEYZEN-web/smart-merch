@@ -58,6 +58,19 @@
     }
   };
 
+  const GOAL_LABELS = {
+    new: 'залучення нових клієнтів',
+    repeat: 'повернення на повторний візит',
+    awareness: 'підвищення впізнаваності бренду'
+  };
+
+  const BUDGET_LABELS = {
+    low: 'пілотна партія до 50 шт.',
+    mid: 'середня партія 50–200 шт.',
+    high: 'масштабна кампанія 200+ шт.',
+    unknown: 'обсяг на етапі підбору'
+  };
+
   const root = document.getElementById('quiz');
   if (!root) return;
 
@@ -87,6 +100,13 @@
     preview.hidden = view !== 'preview';
     flow.hidden = view !== 'flow';
     result.hidden = view !== 'result';
+  }
+
+  function firstUnansweredIndex() {
+    for (let i = 0; i < STEPS.length; i += 1) {
+      if (!answers[STEPS[i].id]) return i;
+    }
+    return 0;
   }
 
   function renderStep() {
@@ -120,27 +140,33 @@
 
   function finish() {
     const rec = RECOMMENDATIONS[answers.business] || RECOMMENDATIONS.other;
-    latestRec = rec;
+    const goalText = GOAL_LABELS[answers.goal];
+    const budgetText = BUDGET_LABELS[answers.budget];
+
+    const summaryParts = [];
+    if (goalText) summaryParts.push('Ціль: ' + goalText);
+    if (budgetText) summaryParts.push('Обсяг: ' + budgetText);
+
+    latestRec = {
+      title: rec.title,
+      summary: summaryParts.join(' • '),
+      niche: answers.business || 'other'
+    };
+
     resultTitle.textContent = rec.title;
-    resultText.textContent = rec.text;
+    resultText.textContent =
+      rec.text + (summaryParts.length ? ' (' + summaryParts.join('; ') + ').' : '');
     bar.style.width = '100%';
     show('result');
     resultTitle.focus({ preventScroll: true });
-
-    document.dispatchEvent(
-      new CustomEvent('smartmerch:prefill-order', {
-        detail: {
-          product: rec.title + ' (рекомендація квізу)',
-          niche: answers.business || 'other'
-        }
-      })
-    );
   }
 
   root.querySelectorAll('[data-quiz-start]').forEach(function (el) {
     el.addEventListener('click', function () {
-      const idx = parseInt(el.getAttribute('data-quiz-start'), 10);
-      current = isNaN(idx) ? 0 : idx;
+      const requested = parseInt(el.getAttribute('data-quiz-start'), 10);
+      const firstOpen = firstUnansweredIndex();
+      // Never allow skipping unanswered earlier steps (e.g. step 1 business niche)
+      current = isNaN(requested) ? firstOpen : Math.min(requested, firstOpen);
       show('flow');
       renderStep();
     });
@@ -160,11 +186,14 @@
   if (ctaBtn) {
     ctaBtn.addEventListener('click', function () {
       if (latestRec) {
+        const label =
+          latestRec.title +
+          (latestRec.summary ? ' (' + latestRec.summary + ')' : ' (рекомендація квізу)');
         document.dispatchEvent(
           new CustomEvent('smartmerch:prefill-order', {
             detail: {
-              product: latestRec.title + ' (рекомендація квізу)',
-              niche: answers.business || 'other'
+              product: label,
+              niche: latestRec.niche
             }
           })
         );
@@ -176,6 +205,7 @@
     restartBtn.addEventListener('click', function () {
       answers = {};
       current = 0;
+      latestRec = null;
       show('preview');
     });
   }

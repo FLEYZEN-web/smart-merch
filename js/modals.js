@@ -1,5 +1,5 @@
 /**
- * SMART MERCH — Accessible Product Detail Modal
+ * SMART MERCH — Accessible Product Detail & Privacy Modals
  */
 (function () {
   'use strict';
@@ -68,6 +68,8 @@
   };
 
   const pageShell = document.getElementById('pageShell');
+  const floatingTg = document.querySelector('.floating-tg');
+
   const modalOverlay = document.getElementById('productModal');
   const modalWindow = document.getElementById('modalWindow');
   const closeBtn = document.getElementById('modalCloseBtn');
@@ -83,14 +85,88 @@
   const modalImg = document.getElementById('modalImg');
   const modalBadge = document.getElementById('modalMediaBadge');
 
+  const privacyOverlay = document.getElementById('privacyModal');
+  const privacyWindow = document.getElementById('privacyModalWindow');
+  const privacyCloseBtn = document.getElementById('privacyCloseBtn');
+  const privacyActionCloseBtn = document.getElementById('privacyActionCloseBtn');
+
   if (!modalOverlay || !modalWindow) return;
 
+  let activeOverlay = null;
+  let activeWindow = null;
   let previousActive = null;
   let currentProduct = null;
   let mouseDownOnBackdrop = false;
 
   function getScrollbarWidth() {
     return window.innerWidth - document.documentElement.clientWidth;
+  }
+
+  function lockBodyScroll() {
+    const scrollbarWidth = getScrollbarWidth();
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = scrollbarWidth + 'px';
+      if (floatingTg) {
+        floatingTg.style.marginRight = scrollbarWidth + 'px';
+      }
+    }
+    document.body.classList.add('modal-open');
+
+    if (pageShell) {
+      pageShell.inert = true;
+      pageShell.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function unlockBodyScroll() {
+    if (pageShell) {
+      pageShell.inert = false;
+      pageShell.removeAttribute('aria-hidden');
+    }
+    document.body.classList.remove('modal-open');
+    document.body.style.paddingRight = '';
+    if (floatingTg) {
+      floatingTg.style.marginRight = '';
+    }
+  }
+
+  function showOverlay(overlay, win, focusTarget) {
+    previousActive = document.activeElement;
+    activeOverlay = overlay;
+    activeWindow = win;
+
+    lockBodyScroll();
+
+    win.scrollTop = 0;
+    win.style.transform = '';
+    overlay.classList.add('is-active');
+    overlay.setAttribute('aria-hidden', 'false');
+
+    requestAnimationFrame(function () {
+      if (focusTarget) focusTarget.focus();
+    });
+  }
+
+  function closeActiveModal(skipFocusRestore) {
+    if (!activeOverlay) return;
+
+    const closingOverlay = activeOverlay;
+    const closingWindow = activeWindow;
+    activeOverlay = null;
+    activeWindow = null;
+
+    unlockBodyScroll();
+
+    if (!skipFocusRestore && previousActive && typeof previousActive.focus === 'function') {
+      previousActive.focus();
+    }
+
+    closingOverlay.setAttribute('aria-hidden', 'true');
+    closingOverlay.classList.remove('is-active');
+    if (closingWindow) {
+      closingWindow.style.transform = '';
+      closingWindow.style.transition = '';
+    }
   }
 
   function populateModal(product) {
@@ -121,46 +197,79 @@
   function openModal(productId) {
     const product = PRODUCTS_DATA[productId];
     if (!product) return;
-
-    previousActive = document.activeElement;
     populateModal(product);
+    showOverlay(modalOverlay, modalWindow, closeBtn);
+  }
 
-    const scrollbarWidth = getScrollbarWidth();
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = scrollbarWidth + 'px';
-    }
-    document.body.classList.add('modal-open');
+  function openPrivacyModal() {
+    if (!privacyOverlay || !privacyWindow) return;
+    showOverlay(privacyOverlay, privacyWindow, privacyCloseBtn);
+  }
 
-    if (pageShell) {
-      pageShell.inert = true;
-      pageShell.setAttribute('aria-hidden', 'true');
-    }
+  // Bind swipe-down gesture for mobile bottom-sheet modals
+  function bindSwipeToClose(win) {
+    if (!win) return;
+    let startY = 0;
+    let deltaY = 0;
+    let dragging = false;
 
-    modalOverlay.classList.add('is-active');
-    modalOverlay.setAttribute('aria-hidden', 'false');
+    win.addEventListener(
+      'touchstart',
+      function (event) {
+        if (window.innerWidth > 599 || win.scrollTop > 0) return;
+        if (event.touches.length !== 1) return;
+        startY = event.touches[0].clientY;
+        deltaY = 0;
+        dragging = true;
+        win.style.transition = 'none';
+      },
+      { passive: true }
+    );
 
-    requestAnimationFrame(function () {
-      if (closeBtn) closeBtn.focus();
+    win.addEventListener(
+      'touchmove',
+      function (event) {
+        if (!dragging) return;
+        const currentY = event.touches[0].clientY;
+        deltaY = currentY - startY;
+        if (deltaY > 0) {
+          win.style.transform = 'translateY(' + deltaY + 'px)';
+        }
+      },
+      { passive: true }
+    );
+
+    win.addEventListener('touchend', function () {
+      if (!dragging) return;
+      dragging = false;
+      win.style.transition = '';
+      if (deltaY > 90) {
+        closeActiveModal(false);
+      } else {
+        win.style.transform = '';
+      }
+      deltaY = 0;
     });
   }
 
-  function closeModal(skipFocusRestore) {
-    if (!modalOverlay.classList.contains('is-active')) return;
+  bindSwipeToClose(modalWindow);
+  bindSwipeToClose(privacyWindow);
 
-    if (pageShell) {
-      pageShell.inert = false;
-      pageShell.removeAttribute('aria-hidden');
-    }
-
-    if (!skipFocusRestore && previousActive && typeof previousActive.focus === 'function') {
-      previousActive.focus();
-    }
-
-    modalOverlay.setAttribute('aria-hidden', 'true');
-    modalOverlay.classList.remove('is-active');
-    document.body.classList.remove('modal-open');
-    document.body.style.paddingRight = '';
+  function bindBackdropClose(overlay) {
+    if (!overlay) return;
+    overlay.addEventListener('mousedown', function (event) {
+      mouseDownOnBackdrop = event.target === overlay;
+    });
+    overlay.addEventListener('mouseup', function (event) {
+      if (mouseDownOnBackdrop && event.target === overlay) {
+        closeActiveModal(false);
+      }
+      mouseDownOnBackdrop = false;
+    });
   }
+
+  bindBackdropClose(modalOverlay);
+  bindBackdropClose(privacyOverlay);
 
   document.querySelectorAll('[data-modal-open]').forEach(function (trigger) {
     trigger.addEventListener('click', function () {
@@ -168,33 +277,38 @@
     });
   });
 
+  document.querySelectorAll('[data-privacy-open]').forEach(function (trigger) {
+    trigger.addEventListener('click', openPrivacyModal);
+  });
+
   if (closeBtn) {
     closeBtn.addEventListener('click', function () {
-      closeModal(false);
+      closeActiveModal(false);
     });
   }
 
   if (actionCloseBtn) {
     actionCloseBtn.addEventListener('click', function () {
-      closeModal(false);
+      closeActiveModal(false);
     });
   }
 
-  modalOverlay.addEventListener('mousedown', function (event) {
-    mouseDownOnBackdrop = event.target === modalOverlay;
-  });
+  if (privacyCloseBtn) {
+    privacyCloseBtn.addEventListener('click', function () {
+      closeActiveModal(false);
+    });
+  }
 
-  modalOverlay.addEventListener('mouseup', function (event) {
-    if (mouseDownOnBackdrop && event.target === modalOverlay) {
-      closeModal(false);
-    }
-    mouseDownOnBackdrop = false;
-  });
+  if (privacyActionCloseBtn) {
+    privacyActionCloseBtn.addEventListener('click', function () {
+      closeActiveModal(false);
+    });
+  }
 
   if (orderBtn) {
     orderBtn.addEventListener('click', function () {
       const selected = currentProduct;
-      closeModal(true);
+      closeActiveModal(true);
       if (selected) {
         document.dispatchEvent(
           new CustomEvent('smartmerch:prefill-order', {
@@ -214,16 +328,16 @@
   }
 
   document.addEventListener('keydown', function (event) {
-    if (!modalOverlay.classList.contains('is-active')) return;
+    if (!activeOverlay || !activeWindow) return;
 
     if (event.key === 'Escape') {
-      closeModal(false);
+      closeActiveModal(false);
       return;
     }
 
     if (event.key === 'Tab') {
       const focusable = Array.from(
-        modalWindow.querySelectorAll(
+        activeWindow.querySelectorAll(
           'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )
       ).filter(function (el) {
@@ -235,11 +349,11 @@
       const last = focusable[focusable.length - 1];
 
       if (event.shiftKey) {
-        if (document.activeElement === first || !modalWindow.contains(document.activeElement)) {
+        if (document.activeElement === first || !activeWindow.contains(document.activeElement)) {
           event.preventDefault();
           last.focus();
         }
-      } else if (document.activeElement === last || !modalWindow.contains(document.activeElement)) {
+      } else if (document.activeElement === last || !activeWindow.contains(document.activeElement)) {
         event.preventDefault();
         first.focus();
       }

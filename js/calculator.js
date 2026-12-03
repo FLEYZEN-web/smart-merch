@@ -12,8 +12,13 @@
   const revenueEl = document.getElementById('calcRevenue');
   const formulaEl = document.getElementById('calcFormula');
   const clientsEl = document.getElementById('calcClients');
+  const orderBtn = document.getElementById('calcOrderBtn');
 
   if (!checkInput || !convInput) return;
+
+  let currentAvgCheck = Number(checkInput.value);
+  let currentConversion = Number(convInput.value);
+  let currentRevenue = 0;
 
   function formatNumber(num) {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -24,21 +29,27 @@
     const max = Number(input.max);
     const val = Number(input.value);
     const pct = ((val - min) / (max - min)) * 100;
-    input.style.background =
-      'linear-gradient(to right, #c6ff36 0%, #c6ff36 ' + pct + '%, #292e29 ' + pct + '%, #292e29 100%)';
+    input.style.setProperty('--range-pct', pct + '%');
   }
 
   function updateCalculator() {
-    const avgCheck = Number(checkInput.value);
-    const conversion = Number(convInput.value);
-    const clients = Math.round((UNITS * conversion) / 100);
-    const revenue = clients * avgCheck;
+    currentAvgCheck = Number(checkInput.value);
+    currentConversion = Number(convInput.value);
+    const clients = Math.round((UNITS * currentConversion) / 100);
+    currentRevenue = clients * currentAvgCheck;
 
-    checkValueEl.textContent = formatNumber(avgCheck) + ' грн';
-    convValueEl.textContent = conversion + '%';
-    revenueEl.textContent = formatNumber(revenue) + ' грн';
+    checkValueEl.textContent = formatNumber(currentAvgCheck) + ' грн';
+    convValueEl.textContent = currentConversion + '%';
+    revenueEl.textContent = formatNumber(currentRevenue) + ' грн';
     formulaEl.textContent =
-      UNITS + ' × ' + conversion + '% × ' + formatNumber(avgCheck) + ' грн = ' + formatNumber(revenue) + ' грн';
+      UNITS +
+      ' × ' +
+      currentConversion +
+      '% × ' +
+      formatNumber(currentAvgCheck) +
+      ' грн = ' +
+      formatNumber(currentRevenue) +
+      ' грн';
 
     const clientWord = clients === 1 ? 'клієнт' : clients >= 2 && clients <= 4 ? 'клієнти' : 'клієнтів';
     clientsEl.innerHTML =
@@ -50,5 +61,25 @@
 
   checkInput.addEventListener('input', updateCalculator);
   convInput.addEventListener('input', updateCalculator);
+
+  if (orderBtn) {
+    orderBtn.addEventListener('click', function () {
+      document.dispatchEvent(
+        new CustomEvent('smartmerch:prefill-order', {
+          detail: {
+            product:
+              'Розрахунок тиражу (чек ' +
+              formatNumber(currentAvgCheck) +
+              ' грн, конверсія ' +
+              currentConversion +
+              '% ≈ ' +
+              formatNumber(currentRevenue) +
+              ' грн)'
+          }
+        })
+      );
+    });
+  }
+
   updateCalculator();
 })();
