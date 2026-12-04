@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { notifyNewLead } from '@/lib/telegram';
+import { emailNewLead } from '@/lib/email';
 
 export const runtime = 'nodejs';
 
@@ -82,7 +83,9 @@ export async function POST(req: Request) {
       .single();
     if (error || !data) throw error ?? new Error('insert failed');
 
-    const sent = await notifyNewLead({
+    // Alerts are best-effort and independent: one failing never blocks the other
+    // or the lead (already saved). Awaited so serverless hosts don't cut them off.
+    const info = {
       id: data.id,
       name: d.name,
       niche: d.niche,
@@ -92,8 +95,14 @@ export async function POST(req: Request) {
       engraving: d.engraving,
       utmSource: d.utm_source,
       utmCampaign: d.utm_campaign,
-    });
-    if (sent) await db.from('leads').update({ telegram_notified: true }).eq('id', data.id);
+    };
+    const [tg] = await Promise.allSettled([
+      notifyNewLead(info),
+      emailNewLead({ ...info, utmMedium: d.utm_medium }),
+    ]);
+    if (tg.status === 'fulfilled' && tg.value) {
+      await db.from('leads').update({ telegram_notified: true }).eq('id', data.id);
+    }
 
     return NextResponse.json({ ok: true });
   } catch (e) {
