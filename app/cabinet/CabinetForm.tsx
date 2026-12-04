@@ -1,0 +1,100 @@
+'use client';
+import { useState } from 'react';
+import { Field } from '@/components/AuthShell';
+import { supabaseBrowser } from '@/lib/supabase/browser';
+import { PHONE_RE, TG_RE, WA_RE, formatUaPhone } from '@/lib/validation';
+
+export type Company = {
+  id: string; company_name: string; contact_name: string; phone: string | null;
+  notify_channel: 'telegram' | 'whatsapp' | 'none';
+  notify_telegram: string | null; notify_whatsapp: string | null;
+  notify_daily: boolean; monthly_report: boolean;
+};
+
+export default function CabinetForm({ company }: { company: Company }) {
+  const [channel, setChannel] = useState(company.notify_channel);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState<Record<string, string>>({});
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSaved(false);
+    const f = new FormData(e.currentTarget);
+    const company_name = String(f.get('company_name')).trim();
+    const contact_name = String(f.get('contact_name')).trim();
+    const phoneRaw = String(f.get('phone')).trim();
+    const phone = phoneRaw ? formatUaPhone(phoneRaw) : null;
+    const tg = String(f.get('tg')).trim();
+    const wa = String(f.get('wa')).replace(/[\s()-]/g, '');
+
+    const v: Record<string, string> = {};
+    if (company_name.length < 2) v.company_name = 'Вкажіть назву компанії';
+    if (contact_name.length < 2) v.contact_name = "Вкажіть ім'я";
+    if (phone && !PHONE_RE.test(phone)) v.phone = 'Формат: +380 (XX) XXX-XX-XX';
+    if (channel === 'telegram' && !TG_RE.test(tg)) v.tg = 'Введіть @username (від 4 символів)';
+    if (channel === 'whatsapp' && !WA_RE.test(wa)) v.wa = 'Номер у форматі +380671234567';
+    setErr(v);
+    if (Object.keys(v).length) return;
+
+    setBusy(true);
+    let error: unknown;
+    try {
+      ({ error } = await supabaseBrowser()
+      .from('companies')
+      .update({
+        company_name, contact_name, phone,
+        notify_channel: channel,
+        notify_telegram: channel === 'telegram' ? tg : null,
+        notify_whatsapp: channel === 'whatsapp' ? wa : null,
+        notify_daily: f.get('notify_daily') === 'on',
+        monthly_report: f.get('monthly_report') === 'on',
+      })
+      .eq('id', company.id));
+    } catch (e) {
+      error = e;
+    }
+    setBusy(false);
+    if (error) return setErr({ form: 'Не вдалося зберегти. Спробуйте ще раз.' });
+    setSaved(true);
+  }
+
+  return (
+    <form onSubmit={onSubmit} noValidate>
+      <Field id="company_name" label="Назва компанії" error={err.company_name}>
+        <input id="company_name" name="company_name" className="form-input" defaultValue={company.company_name} />
+      </Field>
+      <Field id="contact_name" label="Контактна особа" error={err.contact_name}>
+        <input id="contact_name" name="contact_name" className="form-input" defaultValue={company.contact_name} />
+      </Field>
+      <Field id="phone" label="Телефон" error={err.phone}>
+        <input id="phone" name="phone" className="form-input" defaultValue={company.phone ?? ''} placeholder="+380 (__) ___-__-__" />
+      </Field>
+
+      <Field id="channel" label="Де отримувати щоденні сповіщення">
+        <select id="channel" className="form-select" value={channel} onChange={(e) => setChannel(e.target.value as Company['notify_channel'])}>
+          <option value="none">Не надсилати</option>
+          <option value="telegram">Telegram</option>
+          <option value="whatsapp">WhatsApp</option>
+        </select>
+      </Field>
+      {channel === 'telegram' && (
+        <Field id="tg" label="Telegram @username" error={err.tg}>
+          <input id="tg" name="tg" className="form-input" defaultValue={company.notify_telegram ?? ''} placeholder="@your_brand" />
+        </Field>
+      )}
+      {channel === 'whatsapp' && (
+        <Field id="wa" label="Номер WhatsApp" error={err.wa}>
+          <input id="wa" name="wa" className="form-input" defaultValue={company.notify_whatsapp ?? ''} placeholder="+380671234567" />
+        </Field>
+      )}
+
+      <label className="form-checkbox"><input type="checkbox" name="notify_daily" defaultChecked={company.notify_daily} /><span>Щоденні сповіщення про нових клієнтів</span></label>
+      <label className="form-checkbox"><input type="checkbox" name="monthly_report" defaultChecked={company.monthly_report} /><span>Щомісячний аналітичний звіт на email</span></label>
+
+      {err.form && <p className="form-error" role="alert" style={{ display: 'block' }}>{err.form}</p>}
+      {saved && <p role="status" style={{ color: 'var(--color-success)' }}>Збережено ✓</p>}
+      <button type="submit" className="btn btn--primary btn--full" disabled={busy}>{busy ? 'Зберігаємо...' : 'Зберегти'}</button>
+    </form>
+  );
+}

@@ -1,28 +1,4 @@
-<!DOCTYPE html>
-<html lang="uk">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SMART MERCH — Фізичний мерч × Цифрові можливості</title>
-  <meta name="description" content="Створюємо розумні фізичні речі з NFC та QR-технологіями, які перетворюють звичайний подарунок на новий канал залучення клієнтів.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080a08'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Inter,sans-serif' font-weight='800' font-size='28' fill='%23c6ff36'%3ESM%3C/text%3E%3C/svg%3E">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="SMART MERCH — Фізичний мерч × Цифрові можливості">
-  <meta property="og:description" content="Розумні фізичні речі з NFC та QR-технологіями, які перетворюють подарунок на новий канал залучення клієнтів.">
-  <meta property="og:image" content="images/hero-nfc.jpg">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-  <link rel="stylesheet" href="css/tokens.css">
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/sections.css">
-  <link rel="stylesheet" href="css/modals.css">
-</head>
-<body>
-
-  <div id="pageShell">
+<div id="pageShell">
 
     <!-- 1. HEADER -->
     <header class="header" id="header">
@@ -36,6 +12,7 @@
             <li><a class="header__link" href="#benefits">Переваги</a></li>
             <li><a class="header__link" href="#calculator">Калькулятор</a></li>
             <li><a class="header__link" href="#contacts">Контакти</a></li>
+            <li><a class="header__link" href="/login">Кабінет</a></li>
             <li class="header__item--cta">
               <a class="btn btn--primary" href="#contacts">Замовити концепт</a>
             </li>
@@ -92,7 +69,7 @@
             </div>
 
             <div class="hero__media">
-              <img class="hero__image" src="images/hero-nfc.jpg" alt="Рука підносить сталевий NFC-брелок SMART MERCH до смартфона" width="1024" height="1024">
+              <img class="hero__image" src="/images/hero-nfc.jpg" alt="Рука підносить сталевий NFC-брелок SMART MERCH до смартфона" width="1024" height="1024">
               <div class="hero__hint">
                 <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#c6ff36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M6 8.32a7.43 7.43 0 0 1 0 7.36" />
@@ -127,7 +104,7 @@
           <div class="comparison__grid">
             <article class="compare-card">
               <div class="compare-card__media">
-                <img class="compare-card__img" src="images/compare-paper.jpg" alt="Звичайні паперові візитки біля смітника" loading="lazy">
+                <img class="compare-card__img" src="/images/compare-paper.jpg" alt="Звичайні паперові візитки біля смітника" loading="lazy">
               </div>
               <div class="compare-card__body">
                 <span class="compare-card__badge compare-card__badge--muted">× Старий підхід</span>
@@ -143,7 +120,7 @@
 
             <article class="compare-card compare-card--smart">
               <div class="compare-card__media">
-                <img class="compare-card__img" src="images/compare-smart.jpg" alt="Розумний сталевий NFC-брелок на зв'язці ключів у кав'ярні" loading="lazy">
+                <img class="compare-card__img" src="/images/compare-smart.jpg" alt="Розумний сталевий NFC-брелок на зв'язці ключів у кав'ярні" loading="lazy">
               </div>
               <div class="compare-card__body">
                 <span class="compare-card__badge compare-card__badge--accent">✓ SMART MERCH</span>
@@ -160,7 +137,7 @@
 
           <div class="lifestyle-strip">
             <div class="lifestyle-card">
-              <img class="lifestyle-card__img" src="images/lifestyle-box.jpg" alt="Подарункове пакування SMART MERCH із металевим NFC-брелоком" loading="lazy">
+              <img class="lifestyle-card__img" src="/images/lifestyle-box.jpg" alt="Подарункове пакування SMART MERCH із металевим NFC-брелоком" loading="lazy">
               <div class="lifestyle-card__caption">
                 <p class="lifestyle-card__label">Преміальна подача</p>
                 <p class="lifestyle-card__text">Фірмове пакування та лазерне гравіювання під айдентику вашого бренду.</p>
@@ -168,7 +145,7 @@
             </div>
 
             <div class="lifestyle-card">
-              <img class="lifestyle-card__img" src="images/lifestyle-barber.jpg" alt="Використання сталевого гребінця у барбершопі" loading="lazy">
+              <img class="lifestyle-card__img" src="/images/lifestyle-barber.jpg" alt="Використання сталевого гребінця у барбершопі" loading="lazy">
               <div class="lifestyle-card__caption">
                 <p class="lifestyle-card__label">Реальне використання</p>
                 <p class="lifestyle-card__text">Речі, якими справді користуються щодня — вдома, в дорозі та на роботі.</p>
@@ -191,7 +168,7 @@
             <article class="card">
               <div class="card__media">
                 <span class="card__badge card__badge--accent">В наявності</span>
-                <img class="card__image" src="images/product-comb.jpg" alt="Металевий гребінець із лазерним QR-кодом" loading="lazy">
+                <img class="card__image" src="/images/product-comb.jpg" alt="Металевий гребінець із лазерним QR-кодом" loading="lazy">
               </div>
               <div class="card__body">
                 <p class="card__kicker">ДЛЯ БАРБЕРШОПІВ І САЛОНІВ</p>
@@ -217,7 +194,7 @@
             <article class="card">
               <div class="card__media">
                 <span class="card__badge card__badge--accent">В наявності</span>
-                <img class="card__image" src="images/product-opener.jpg" alt="Сталевий NFC-брелок відкривачка" loading="lazy">
+                <img class="card__image" src="/images/product-opener.jpg" alt="Сталевий NFC-брелок відкривачка" loading="lazy">
               </div>
               <div class="card__body">
                 <p class="card__kicker">ДЛЯ КАФЕ, БАРІВ І МАГАЗИНІВ</p>
@@ -243,7 +220,7 @@
             <article class="card">
               <div class="card__media">
                 <span class="card__badge">Обмежена серія</span>
-                <img class="card__image" src="images/product-freshener.jpg" alt="Графітовий автомобільний ароматизатор із QR-кодом" loading="lazy">
+                <img class="card__image" src="/images/product-freshener.jpg" alt="Графітовий автомобільний ароматизатор із QR-кодом" loading="lazy">
               </div>
               <div class="card__body">
                 <p class="card__kicker">ДЛЯ АВТОБІЗНЕСУ ТА СЕРВІСІВ</p>
@@ -504,7 +481,7 @@
                   <h3 class="form-card__title">Замовити концепт</h3>
                   <p class="form-card__sub">Розкажіть про бізнес — покажемо ідеї та макети.</p>
                 </div>
-                <span class="form-card__demo-badge">Демо</span>
+                
               </div>
 
               <div id="orderContextPill" class="form-context-pill" hidden>
@@ -516,7 +493,7 @@
                 <div class="form-success__icon" aria-hidden="true">✓</div>
                 <h4 class="form-success__title">Заявку прийнято</h4>
                 <p class="form-success__text">
-                  Дякуємо! Дані пройшли перевірку. У робочому режимі менеджер SMART MERCH зв'яжеться з вами протягом 15 хвилин.
+                  Дякуємо! Менеджер SMART MERCH зв'яжеться з вами протягом 15 хвилин.
                 </p>
                 <button id="orderResetBtn" type="button" class="btn btn--secondary btn--sm">
                   Надіслати ще одну заявку
@@ -524,6 +501,7 @@
               </div>
 
               <form id="orderForm" novalidate>
+                <div aria-hidden="true" style="position:absolute;left:-9999px;height:0;overflow:hidden"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
                 <div class="form-field">
                   <label for="orderName" class="form-label">Ім'я <span>*</span></label>
                   <input
@@ -576,7 +554,7 @@
                   Надіслати →
                 </button>
 
-                <p class="form-footnote">Демонстраційна форма: дані не надсилаються на зовнішній сервер.</p>
+                <p class="form-footnote">Надсилаючи форму, ви погоджуєтесь з політикою конфіденційності.</p>
               </form>
             </div>
           </div>
@@ -653,7 +631,7 @@
 
       <div class="modal-media">
         <span id="modalMediaBadge" class="modal-media__badge">В наявності</span>
-        <img id="modalImg" class="modal-media__img" src="images/product-comb.jpg" alt="">
+        <img id="modalImg" class="modal-media__img" src="/images/product-comb.jpg" alt="">
       </div>
 
       <div class="modal-details">
@@ -719,12 +697,3 @@
       </div>
     </div>
   </div>
-
-  <script src="js/main.js"></script>
-  <script src="js/modals.js"></script>
-  <script src="js/quiz.js"></script>
-  <script src="js/calculator.js"></script>
-  <script src="js/bot-demo.js"></script>
-  <script src="js/form.js"></script>
-</body>
-</html>
