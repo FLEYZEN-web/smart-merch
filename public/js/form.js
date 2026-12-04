@@ -232,15 +232,46 @@
     submitBtn.disabled = true;
     submitBtn.textContent = 'Надсилаємо...';
 
-    submitTimer = setTimeout(function () {
-      submitTimer = null;
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Надіслати →';
-      form.hidden = true;
-      if (successBox) {
-        successBox.hidden = false;
-      }
-    }, 550);
+    const params = new URLSearchParams(window.location.search);
+    const payload = {
+      name: nameInput.value.trim(),
+      niche: nicheSelect.value,
+      contact: contactInput.value.trim(),
+      engraving: !!(form.elements.engraving && form.elements.engraving.checked),
+      product: contextPill && !contextPill.hidden && contextText
+        ? contextText.textContent.replace(/^Обрано:\s*/, '')
+        : null,
+      utm_source: params.get('utm_source'),
+      utm_medium: params.get('utm_medium'),
+      utm_campaign: params.get('utm_campaign'),
+      referrer: document.referrer || null,
+      website: form.elements.website ? form.elements.website.value : ''
+    };
+
+    fetch('/api/leads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (res) {
+        if (res.status === 429) throw new Error('rate');
+        if (!res.ok) throw new Error('fail');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Надіслати →';
+        form.hidden = true;
+        if (successBox) successBox.hidden = false;
+      })
+      .catch(function (err) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Надіслати →';
+        setFieldState(
+          contactInput,
+          false,
+          err.message === 'rate'
+            ? 'Забагато спроб. Спробуйте за кілька хвилин.'
+            : 'Не вдалося надіслати. Спробуйте ще раз або напишіть у Telegram.'
+        );
+      });
   });
 
   if (resetBtn) {
