@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase-server';
@@ -26,6 +26,20 @@ const Body = z.object({
 });
 
 const RATE_LIMIT = 5; // submissions per IP per 10 minutes
+const WINDOW_MS = 10 * 60 * 1000;
+const memoryHits = new Map<string, number[]>();
+
+function isMemoryRateLimited(ipHash: string): boolean {
+  const now = Date.now();
+  const recent = (memoryHits.get(ipHash) ?? []).filter((ts) => now - ts < WINDOW_MS);
+  if (recent.length >= RATE_LIMIT) {
+    memoryHits.set(ipHash, recent);
+    return true;
+  }
+  recent.push(now);
+  memoryHits.set(ipHash, recent);
+  return false;
+}
 
 export async function POST(req: Request) {
   let json: unknown;
@@ -50,63 +64,90 @@ export async function POST(req: Request) {
     .update((process.env.IP_HASH_SALT ?? '') + ip)
     .digest('hex');
 
-  try {
-    const db = supabaseAdmin();
+  const hasSupabase = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SECRET_KEY?.trim(),
+  );
 
-    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    const { count } = await db
-      .from('leads')
-      .select('id', { count: 'exact', head: true })
-      .eq('ip_hash', ipHash)
-      .gte('created_at', since);
-    if ((count ?? 0) >= RATE_LIMIT) {
-      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+  let db: ReturnType<typeof supabaseAdmin> | null = null;
+  let leadId: string | null = null;
+  let savedToDb = false;
+
+  if (hasSupabase) {
+    try {
+      db = supabaseAdmin();
+      const since = new Date(Date.now() - WINDOW_MS).toISOString();
+      const { count } = await db
+        .from('leads')
+        .select('id', { count: 'exact', head: true })
+        .eq('ip_hash', ipHash)
+        .gte('created_at', since);
+      if ((count ?? 0) >= RATE_LIMIT) {
+        return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+      }
+
+      const { data, error } = await db
+        .from('leads')
+        .insert({
+          name: d.name,
+          niche: d.niche,
+          contact: d.contact,
+          contact_type: contactType,
+          engraving: d.engraving,
+          product_context: d.product || null,
+          utm_source: d.utm_source || null,
+          utm_medium: d.utm_medium || null,
+          utm_campaign: d.utm_campaign || null,
+          referrer: d.referrer || null,
+          ip_hash: ipHash,
+          user_agent: req.headers.get('user-agent')?.slice(0, 300) ?? null,
+        })
+        .select('id')
+        .single();
+      if (error || !data) throw error ?? new Error('insert failed');
+      leadId = data.id;
+      savedToDb = true;
+    } catch (e) {
+      // Fall back to alerts so a DB issue never drops a lead.
+      console.error('[leads] supabase failed, falling back to alerts', e);
     }
+  }
 
-    const { data, error } = await db
-      .from('leads')
-      .insert({
-        name: d.name,
-        niche: d.niche,
-        contact: d.contact,
-        contact_type: contactType,
-        engraving: d.engraving,
-        product_context: d.product || null,
-        utm_source: d.utm_source || null,
-        utm_medium: d.utm_medium || null,
-        utm_campaign: d.utm_campaign || null,
-        referrer: d.referrer || null,
-        ip_hash: ipHash,
-        user_agent: req.headers.get('user-agent')?.slice(0, 300) ?? null,
-      })
-      .select('id')
-      .single();
-    if (error || !data) throw error ?? new Error('insert failed');
+  if (!savedToDb && isMemoryRateLimited(ipHash)) {
+    return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+  }
 
-    // Alerts are best-effort and independent: one failing never blocks the other
-    // or the lead (already saved). Awaited so serverless hosts don't cut them off.
-    const info = {
-      id: data.id,
-      name: d.name,
-      niche: d.niche,
-      contact: d.contact,
-      contactType,
-      product: d.product,
-      engraving: d.engraving,
-      utmSource: d.utm_source,
-      utmCampaign: d.utm_campaign,
-    };
-    const [tg] = await Promise.allSettled([
-      notifyNewLead(info),
-      emailNewLead({ ...info, utmMedium: d.utm_medium }),
-    ]);
-    if (tg.status === 'fulfilled' && tg.value) {
-      await db.from('leads').update({ telegram_notified: true }).eq('id', data.id);
+  const info = {
+    id: leadId ?? randomUUID(),
+    name: d.name,
+    niche: d.niche,
+    contact: d.contact,
+    contactType,
+    product: d.product,
+    engraving: d.engraving,
+    utmSource: d.utm_source,
+    utmCampaign: d.utm_campaign,
+  };
+
+  const [tg, email] = await Promise.allSettled([
+    notifyNewLead(info),
+    emailNewLead({ ...info, utmMedium: d.utm_medium }),
+  ]);
+
+  const tgOk = tg.status === 'fulfilled' && tg.value;
+  const emailOk = email.status === 'fulfilled' && email.value;
+
+  if (savedToDb && db && leadId && tgOk) {
+    try {
+      await db.from('leads').update({ telegram_notified: true }).eq('id', leadId);
+    } catch (e) {
+      console.error('[leads] failed to update telegram_notified', e);
     }
+  }
 
-    return NextResponse.json({ ok: true });
-  } catch (e) {
-    console.error('[leads] failed', e);
+  if (!savedToDb && !tgOk && !emailOk) {
+    console.error('[leads] neither DB nor alert channels delivered the lead');
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
+
+  return NextResponse.json({ ok: true });
 }
