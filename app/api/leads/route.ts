@@ -4,11 +4,9 @@ import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { notifyNewLead } from '@/lib/telegram';
 import { emailNewLead } from '@/lib/email';
+import { PHONE_RE, TG_RE } from '@/lib/validation';
 
 export const runtime = 'nodejs';
-
-const PHONE_RE = /^\+380 \(\d{2}\) \d{3}-\d{2}-\d{2}$/;
-const TG_RE = /^@[A-Za-z][A-Za-z0-9_]{3,31}$/;
 
 const opt = (n: number) => z.string().trim().max(n).optional().nullable();
 
@@ -27,10 +25,33 @@ const Body = z.object({
 
 const RATE_LIMIT = 5; // submissions per IP per 10 minutes
 const WINDOW_MS = 10 * 60 * 1000;
+const MAX_MEMORY_KEYS = 5000;
+const PRUNE_INTERVAL_MS = 5 * 60 * 1000;
+
 const memoryHits = new Map<string, number[]>();
+let lastPruneAt = Date.now();
+
+function pruneMemoryHits(now: number): void {
+  if (now - lastPruneAt < PRUNE_INTERVAL_MS && memoryHits.size < MAX_MEMORY_KEYS) return;
+  lastPruneAt = now;
+  for (const [key, timestamps] of memoryHits) {
+    const recent = timestamps.filter((ts) => now - ts < WINDOW_MS);
+    if (recent.length === 0) {
+      memoryHits.delete(key);
+    } else {
+      memoryHits.set(key, recent);
+    }
+  }
+  while (memoryHits.size >= MAX_MEMORY_KEYS) {
+    const oldestKey = memoryHits.keys().next().value;
+    if (!oldestKey) break;
+    memoryHits.delete(oldestKey);
+  }
+}
 
 function isMemoryRateLimited(ipHash: string): boolean {
   const now = Date.now();
+  pruneMemoryHits(now);
   const recent = (memoryHits.get(ipHash) ?? []).filter((ts) => now - ts < WINDOW_MS);
   if (recent.length >= RATE_LIMIT) {
     memoryHits.set(ipHash, recent);
@@ -39,6 +60,23 @@ function isMemoryRateLimited(ipHash: string): boolean {
   recent.push(now);
   memoryHits.set(ipHash, recent);
   return false;
+}
+
+function extractClientIp(req: Request): string {
+  // Prefer proxy-controlled single-IP headers over client-spoofable x-forwarded-for head.
+  const trusted =
+    req.headers.get('x-vercel-forwarded-for') ??
+    req.headers.get('cf-connecting-ip') ??
+    req.headers.get('x-real-ip');
+  if (trusted?.trim()) {
+    return trusted.split(',').map((s) => s.trim()).filter(Boolean).at(-1) ?? 'unknown';
+  }
+  const xff = req.headers.get('x-forwarded-for');
+  if (xff) {
+    // Use rightmost IP appended by the reverse proxy rather than the client-controlled leftmost value.
+    return xff.split(',').map((s) => s.trim()).filter(Boolean).at(-1) ?? 'unknown';
+  }
+  return 'unknown';
 }
 
 export async function POST(req: Request) {
@@ -59,10 +97,16 @@ export async function POST(req: Request) {
   const contactType = PHONE_RE.test(d.contact) ? 'phone' : TG_RE.test(d.contact) ? 'telegram' : null;
   if (!contactType) return NextResponse.json({ error: 'invalid_contact' }, { status: 400 });
 
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const ip = extractClientIp(req);
   const ipHash = createHash('sha256')
     .update((process.env.IP_HASH_SALT ?? '') + ip)
     .digest('hex');
+
+  // Synchronous in-memory gate runs before any async DB work to prevent burst race conditions
+  // and protect the endpoint even if Supabase is unavailable or errors on count.
+  if (isMemoryRateLimited(ipHash)) {
+    return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+  }
 
   const hasSupabase = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SECRET_KEY?.trim(),
@@ -76,12 +120,16 @@ export async function POST(req: Request) {
     try {
       db = supabaseAdmin();
       const since = new Date(Date.now() - WINDOW_MS).toISOString();
-      const { count } = await db
+      const { count, error: countError } = await db
         .from('leads')
         .select('id', { count: 'exact', head: true })
         .eq('ip_hash', ipHash)
         .gte('created_at', since);
-      if ((count ?? 0) >= RATE_LIMIT) {
+
+      if (countError || count === null) {
+        throw countError ?? new Error('rate_limit_count_failed');
+      }
+      if (count >= RATE_LIMIT) {
         return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
       }
 
@@ -107,13 +155,9 @@ export async function POST(req: Request) {
       leadId = data.id;
       savedToDb = true;
     } catch (e) {
-      // Fall back to alerts so a DB issue never drops a lead.
+      // Fall back to alerts so a DB issue never drops a lead (memory rate limit already enforced above).
       console.error('[leads] supabase failed, falling back to alerts', e);
     }
-  }
-
-  if (!savedToDb && isMemoryRateLimited(ipHash)) {
-    return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }
 
   const info = {

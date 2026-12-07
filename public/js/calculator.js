@@ -5,81 +5,98 @@
   'use strict';
 
   const UNITS = 100;
-  const checkInput = document.getElementById('calcCheck');
-  const convInput = document.getElementById('calcConversion');
-  const checkValueEl = document.getElementById('calcCheckValue');
-  const convValueEl = document.getElementById('calcConversionValue');
-  const revenueEl = document.getElementById('calcRevenue');
-  const formulaEl = document.getElementById('calcFormula');
-  const clientsEl = document.getElementById('calcClients');
-  const orderBtn = document.getElementById('calcOrderBtn');
 
-  if (!checkInput || !convInput) return;
+  function init() {
+    const checkInput = document.getElementById('calcCheck');
+    const convInput = document.getElementById('calcConversion');
+    const checkValueEl = document.getElementById('calcCheckValue');
+    const convValueEl = document.getElementById('calcConversionValue');
+    const revenueEl = document.getElementById('calcRevenue');
+    const formulaEl = document.getElementById('calcFormula');
+    const clientsEl = document.getElementById('calcClients');
+    const orderBtn = document.getElementById('calcOrderBtn');
 
-  let currentAvgCheck = Number(checkInput.value);
-  let currentConversion = Number(convInput.value);
-  let currentRevenue = 0;
+    if (!checkInput || !convInput) return;
 
-  function formatNumber(num) {
-    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  }
+    const ac = new AbortController();
+    const sig = { signal: ac.signal };
 
-  function paintRange(input) {
-    const min = Number(input.min);
-    const max = Number(input.max);
-    const val = Number(input.value);
-    const pct = ((val - min) / (max - min)) * 100;
-    input.style.setProperty('--range-pct', pct + '%');
-  }
+    let currentAvgCheck = Number(checkInput.value);
+    let currentConversion = Number(convInput.value);
+    let currentRevenue = 0;
 
-  function updateCalculator() {
-    currentAvgCheck = Number(checkInput.value);
-    currentConversion = Number(convInput.value);
-    const clients = Math.round((UNITS * currentConversion) / 100);
-    currentRevenue = clients * currentAvgCheck;
+    function formatNumber(num) {
+      return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    }
 
-    checkValueEl.textContent = formatNumber(currentAvgCheck) + ' грн';
-    convValueEl.textContent = currentConversion + '%';
-    revenueEl.textContent = formatNumber(currentRevenue) + ' грн';
-    formulaEl.textContent =
-      UNITS +
-      ' × ' +
-      currentConversion +
-      '% × ' +
-      formatNumber(currentAvgCheck) +
-      ' грн = ' +
-      formatNumber(currentRevenue) +
-      ' грн';
+    function paintRange(input) {
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const val = Number(input.value);
+      const pct = ((val - min) / (max - min)) * 100;
+      input.style.setProperty('--range-pct', pct + '%');
+    }
 
-    const clientWord = clients === 1 ? 'клієнт' : clients >= 2 && clients <= 4 ? 'клієнти' : 'клієнтів';
-    clientsEl.innerHTML =
-      'Орієнтовно <strong>' + clients + ' ' + clientWord + '</strong> зі ' + UNITS + ' розданих брелоків';
+    function updateCalculator() {
+      currentAvgCheck = Number(checkInput.value);
+      currentConversion = Number(convInput.value);
+      const clients = Math.round((UNITS * currentConversion) / 100);
+      currentRevenue = clients * currentAvgCheck;
 
-    paintRange(checkInput);
-    paintRange(convInput);
-  }
+      checkValueEl.textContent = formatNumber(currentAvgCheck) + ' грн';
+      convValueEl.textContent = currentConversion + '%';
+      revenueEl.textContent = formatNumber(currentRevenue) + ' грн';
+      formulaEl.textContent =
+        UNITS +
+        ' × ' +
+        currentConversion +
+        '% × ' +
+        formatNumber(currentAvgCheck) +
+        ' грн = ' +
+        formatNumber(currentRevenue) +
+        ' грн';
 
-  checkInput.addEventListener('input', updateCalculator);
-  convInput.addEventListener('input', updateCalculator);
+      const clientWord = clients === 1 ? 'клієнт' : clients >= 2 && clients <= 4 ? 'клієнти' : 'клієнтів';
+      clientsEl.innerHTML =
+        'Орієнтовно <strong>' + clients + ' ' + clientWord + '</strong> зі ' + UNITS + ' розданих брелоків';
 
-  if (orderBtn) {
-    orderBtn.addEventListener('click', function () {
-      document.dispatchEvent(
-        new CustomEvent('smartmerch:prefill-order', {
-          detail: {
-            product:
-              'Розрахунок тиражу (чек ' +
-              formatNumber(currentAvgCheck) +
-              ' грн, конверсія ' +
-              currentConversion +
-              '% ≈ ' +
-              formatNumber(currentRevenue) +
-              ' грн)'
-          }
-        })
+      paintRange(checkInput);
+      paintRange(convInput);
+    }
+
+    checkInput.addEventListener('input', updateCalculator, sig);
+    convInput.addEventListener('input', updateCalculator, sig);
+
+    if (orderBtn) {
+      orderBtn.addEventListener(
+        'click',
+        function () {
+          document.dispatchEvent(
+            new CustomEvent('smartmerch:prefill-order', {
+              detail: {
+                product:
+                  'Розрахунок тиражу (чек ' +
+                  formatNumber(currentAvgCheck) +
+                  ' грн, конверсія ' +
+                  currentConversion +
+                  '% ≈ ' +
+                  formatNumber(currentRevenue) +
+                  ' грн)'
+              }
+            })
+          );
+        },
+        sig
       );
-    });
+    }
+
+    updateCalculator();
+
+    return function cleanup() {
+      ac.abort();
+    };
   }
 
-  updateCalculator();
+  window.__SMARTMERCH_INITS__ = window.__SMARTMERCH_INITS__ || {};
+  window.__SMARTMERCH_INITS__.calculator = init;
 })();

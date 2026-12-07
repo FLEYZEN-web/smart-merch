@@ -71,142 +71,173 @@
     unknown: 'обсяг на етапі підбору'
   };
 
-  const root = document.getElementById('quiz');
-  if (!root) return;
+  function init() {
+    const root = document.getElementById('quiz');
+    if (!root) return;
 
-  const $ = function (sel) {
-    return root.querySelector(sel);
-  };
+    const ac = new AbortController();
+    const sig = { signal: ac.signal };
 
-  const preview = $('[data-quiz-preview]');
-  const flow = $('[data-quiz-flow]');
-  const result = $('[data-quiz-result]');
-  const bar = $('[data-quiz-bar]');
-  const stepEl = $('[data-quiz-step]');
-  const questionEl = $('[data-quiz-question]');
-  const hintEl = $('[data-quiz-hint]');
-  const optionsEl = $('[data-quiz-options]');
-  const backBtn = $('[data-quiz-back]');
-  const resultTitle = $('[data-quiz-result-title]');
-  const resultText = $('[data-quiz-result-text]');
-  const ctaBtn = $('[data-quiz-cta]');
-  const restartBtn = $('[data-quiz-restart]');
-
-  let current = 0;
-  let answers = {};
-  let latestRec = null;
-
-  function show(view) {
-    preview.hidden = view !== 'preview';
-    flow.hidden = view !== 'flow';
-    result.hidden = view !== 'result';
-  }
-
-  function firstUnansweredIndex() {
-    for (let i = 0; i < STEPS.length; i += 1) {
-      if (!answers[STEPS[i].id]) return i;
-    }
-    return 0;
-  }
-
-  function renderStep() {
-    const step = STEPS[current];
-    stepEl.textContent = 'Крок ' + (current + 1) + ' з ' + STEPS.length;
-    questionEl.textContent = step.title;
-    hintEl.textContent = step.hint;
-    bar.style.width = ((current + 1) / STEPS.length) * 100 + '%';
-    optionsEl.innerHTML = '';
-
-    step.options.forEach(function (opt) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'quiz__option';
-      btn.textContent = opt.label;
-      btn.setAttribute('aria-pressed', String(answers[step.id] === opt.value));
-      btn.addEventListener('click', function () {
-        answers[step.id] = opt.value;
-        if (current < STEPS.length - 1) {
-          current += 1;
-          renderStep();
-        } else {
-          finish();
-        }
-      });
-      optionsEl.appendChild(btn);
-    });
-
-    questionEl.focus({ preventScroll: true });
-  }
-
-  function finish() {
-    const rec = RECOMMENDATIONS[answers.business] || RECOMMENDATIONS.other;
-    const goalText = GOAL_LABELS[answers.goal];
-    const budgetText = BUDGET_LABELS[answers.budget];
-
-    const summaryParts = [];
-    if (goalText) summaryParts.push('Ціль: ' + goalText);
-    if (budgetText) summaryParts.push('Обсяг: ' + budgetText);
-
-    latestRec = {
-      title: rec.title,
-      summary: summaryParts.join(' • '),
-      niche: answers.business || 'other'
+    const $ = function (sel) {
+      return root.querySelector(sel);
     };
 
-    resultTitle.textContent = rec.title;
-    resultText.textContent =
-      rec.text + (summaryParts.length ? ' (' + summaryParts.join('; ') + ').' : '');
-    bar.style.width = '100%';
-    show('result');
-    resultTitle.focus({ preventScroll: true });
-  }
+    const preview = $('[data-quiz-preview]');
+    const flow = $('[data-quiz-flow]');
+    const result = $('[data-quiz-result]');
+    const bar = $('[data-quiz-bar]');
+    const stepEl = $('[data-quiz-step]');
+    const questionEl = $('[data-quiz-question]');
+    const hintEl = $('[data-quiz-hint]');
+    const optionsEl = $('[data-quiz-options]');
+    const backBtn = $('[data-quiz-back]');
+    const resultTitle = $('[data-quiz-result-title]');
+    const resultText = $('[data-quiz-result-text]');
+    const ctaBtn = $('[data-quiz-cta]');
+    const restartBtn = $('[data-quiz-restart]');
 
-  root.querySelectorAll('[data-quiz-start]').forEach(function (el) {
-    el.addEventListener('click', function () {
-      const requested = parseInt(el.getAttribute('data-quiz-start'), 10);
-      const firstOpen = firstUnansweredIndex();
-      // Never allow skipping unanswered earlier steps (e.g. step 1 business niche)
-      current = isNaN(requested) ? firstOpen : Math.min(requested, firstOpen);
-      show('flow');
-      renderStep();
-    });
-  });
+    let current = 0;
+    let answers = {};
+    let latestRec = null;
 
-  if (backBtn) {
-    backBtn.addEventListener('click', function () {
-      if (current > 0) {
-        current -= 1;
-        renderStep();
-      } else {
-        show('preview');
+    function show(view) {
+      preview.hidden = view !== 'preview';
+      flow.hidden = view !== 'flow';
+      result.hidden = view !== 'result';
+    }
+
+    function firstUnansweredIndex() {
+      for (let i = 0; i < STEPS.length; i += 1) {
+        if (!answers[STEPS[i].id]) return i;
       }
-    });
-  }
+      return 0;
+    }
 
-  if (ctaBtn) {
-    ctaBtn.addEventListener('click', function () {
-      if (latestRec) {
-        const label =
-          latestRec.title +
-          (latestRec.summary ? ' (' + latestRec.summary + ')' : ' (рекомендація квізу)');
-        document.dispatchEvent(
-          new CustomEvent('smartmerch:prefill-order', {
-            detail: {
-              product: label,
-              niche: latestRec.niche
+    function renderStep() {
+      const step = STEPS[current];
+      stepEl.textContent = 'Крок ' + (current + 1) + ' з ' + STEPS.length;
+      questionEl.textContent = step.title;
+      hintEl.textContent = step.hint;
+      bar.style.width = ((current + 1) / STEPS.length) * 100 + '%';
+      optionsEl.innerHTML = '';
+
+      step.options.forEach(function (opt) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'quiz__option';
+        btn.textContent = opt.label;
+        btn.setAttribute('aria-pressed', String(answers[step.id] === opt.value));
+        btn.addEventListener(
+          'click',
+          function () {
+            answers[step.id] = opt.value;
+            if (current < STEPS.length - 1) {
+              current += 1;
+              renderStep();
+            } else {
+              finish();
             }
-          })
+          },
+          sig
         );
-      }
+        optionsEl.appendChild(btn);
+      });
+
+      questionEl.focus({ preventScroll: true });
+    }
+
+    function finish() {
+      const rec = RECOMMENDATIONS[answers.business] || RECOMMENDATIONS.other;
+      const goalText = GOAL_LABELS[answers.goal];
+      const budgetText = BUDGET_LABELS[answers.budget];
+
+      const summaryParts = [];
+      if (goalText) summaryParts.push('Ціль: ' + goalText);
+      if (budgetText) summaryParts.push('Обсяг: ' + budgetText);
+
+      latestRec = {
+        title: rec.title,
+        summary: summaryParts.join(' • '),
+        niche: answers.business || 'other'
+      };
+
+      resultTitle.textContent = rec.title;
+      resultText.textContent =
+        rec.text + (summaryParts.length ? ' (' + summaryParts.join('; ') + ').' : '');
+      bar.style.width = '100%';
+      show('result');
+      resultTitle.focus({ preventScroll: true });
+    }
+
+    root.querySelectorAll('[data-quiz-start]').forEach(function (el) {
+      el.addEventListener(
+        'click',
+        function () {
+          const requested = parseInt(el.getAttribute('data-quiz-start'), 10);
+          const firstOpen = firstUnansweredIndex();
+          current = isNaN(requested) ? firstOpen : Math.min(requested, firstOpen);
+          show('flow');
+          renderStep();
+        },
+        sig
+      );
     });
+
+    if (backBtn) {
+      backBtn.addEventListener(
+        'click',
+        function () {
+          if (current > 0) {
+            current -= 1;
+            renderStep();
+          } else {
+            show('preview');
+          }
+        },
+        sig
+      );
+    }
+
+    if (ctaBtn) {
+      ctaBtn.addEventListener(
+        'click',
+        function () {
+          if (latestRec) {
+            const label =
+              latestRec.title +
+              (latestRec.summary ? ' (' + latestRec.summary + ')' : ' (рекомендація квізу)');
+            document.dispatchEvent(
+              new CustomEvent('smartmerch:prefill-order', {
+                detail: {
+                  product: label,
+                  niche: latestRec.niche
+                }
+              })
+            );
+          }
+        },
+        sig
+      );
+    }
+
+    if (restartBtn) {
+      restartBtn.addEventListener(
+        'click',
+        function () {
+          answers = {};
+          current = 0;
+          latestRec = null;
+          show('preview');
+        },
+        sig
+      );
+    }
+
+    return function cleanup() {
+      ac.abort();
+    };
   }
 
-  if (restartBtn) {
-    restartBtn.addEventListener('click', function () {
-      answers = {};
-      current = 0;
-      latestRec = null;
-      show('preview');
-    });
-  }
+  window.__SMARTMERCH_INITS__ = window.__SMARTMERCH_INITS__ || {};
+  window.__SMARTMERCH_INITS__.quiz = init;
 })();

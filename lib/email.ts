@@ -74,9 +74,11 @@ export async function emailNewLead(l: LeadEmail): Promise<boolean> {
     .join('')}</table>
 <p style="color:#999;font-size:12px">ID: ${esc(l.id)}</p></div>`;
 
+  const cleanHeader = (s: string) => s.replace(/[\r\n]+/g, ' ').trim();
+
   return sendEmail({
     to,
-    subject: `Нова заявка: ${l.name} (${NICHES[l.niche] ?? l.niche})`,
+    subject: `Нова заявка: ${cleanHeader(l.name)} (${cleanHeader(NICHES[l.niche] ?? l.niche)})`,
     html,
     text: rows.map(([k, v]) => `${k}: ${v}`).join('\n'),
   });

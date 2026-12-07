@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Field } from '@/components/AuthShell';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { PHONE_RE, TG_RE, WA_RE, formatUaPhone } from '@/lib/validation';
@@ -12,6 +13,7 @@ export type Company = {
 };
 
 export default function CabinetForm({ company }: { company: Company }) {
+  const router = useRouter();
   const [channel, setChannel] = useState(company.notify_channel);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -25,14 +27,16 @@ export default function CabinetForm({ company }: { company: Company }) {
     const contact_name = String(f.get('contact_name')).trim();
     const phoneRaw = String(f.get('phone')).trim();
     const phone = phoneRaw ? formatUaPhone(phoneRaw) : null;
-    const tg = String(f.get('tg')).trim();
-    const wa = String(f.get('wa')).replace(/[\s()-]/g, '');
+    const tg = String(f.get('tg') ?? '').trim();
+    const wa = String(f.get('wa') ?? '').replace(/[\s()-]/g, '');
 
     const v: Record<string, string> = {};
     if (company_name.length < 2) v.company_name = 'Вкажіть назву компанії';
+    else if (company_name.length > 120) v.company_name = 'Максимум 120 символів';
     if (contact_name.length < 2) v.contact_name = "Вкажіть ім'я";
+    else if (contact_name.length > 100) v.contact_name = 'Максимум 100 символів';
     if (phone && !PHONE_RE.test(phone)) v.phone = 'Формат: +380 (XX) XXX-XX-XX';
-    if (channel === 'telegram' && !TG_RE.test(tg)) v.tg = 'Введіть @username (від 4 символів)';
+    if (channel === 'telegram' && !TG_RE.test(tg)) v.tg = 'Введіть @username (літера на початку, 4–32 символи)';
     if (channel === 'whatsapp' && !WA_RE.test(wa)) v.wa = 'Номер у форматі +380671234567';
     setErr(v);
     if (Object.keys(v).length) return;
@@ -41,34 +45,35 @@ export default function CabinetForm({ company }: { company: Company }) {
     let error: unknown;
     try {
       ({ error } = await supabaseBrowser()
-      .from('companies')
-      .update({
-        company_name, contact_name, phone,
-        notify_channel: channel,
-        notify_telegram: channel === 'telegram' ? tg : null,
-        notify_whatsapp: channel === 'whatsapp' ? wa : null,
-        notify_daily: f.get('notify_daily') === 'on',
-        monthly_report: f.get('monthly_report') === 'on',
-      })
-      .eq('id', company.id));
+        .from('companies')
+        .update({
+          company_name, contact_name, phone,
+          notify_channel: channel,
+          notify_telegram: channel === 'telegram' ? tg : null,
+          notify_whatsapp: channel === 'whatsapp' ? wa : null,
+          notify_daily: f.get('notify_daily') === 'on',
+          monthly_report: f.get('monthly_report') === 'on',
+        })
+        .eq('id', company.id));
     } catch (e) {
       error = e;
     }
     setBusy(false);
     if (error) return setErr({ form: 'Не вдалося зберегти. Спробуйте ще раз.' });
     setSaved(true);
+    router.refresh();
   }
 
   return (
     <form onSubmit={onSubmit} noValidate>
       <Field id="company_name" label="Назва компанії" error={err.company_name}>
-        <input id="company_name" name="company_name" className="form-input" defaultValue={company.company_name} />
+        <input id="company_name" name="company_name" className="form-input" defaultValue={company.company_name} maxLength={120} />
       </Field>
       <Field id="contact_name" label="Контактна особа" error={err.contact_name}>
-        <input id="contact_name" name="contact_name" className="form-input" defaultValue={company.contact_name} />
+        <input id="contact_name" name="contact_name" className="form-input" defaultValue={company.contact_name} maxLength={100} />
       </Field>
       <Field id="phone" label="Телефон" error={err.phone}>
-        <input id="phone" name="phone" className="form-input" defaultValue={company.phone ?? ''} placeholder="+380 (__) ___-__-__" />
+        <input id="phone" name="phone" className="form-input" defaultValue={company.phone ?? ''} placeholder="+380 (__) ___-__-__" maxLength={25} />
       </Field>
 
       <Field id="channel" label="Де отримувати щоденні сповіщення">
@@ -80,12 +85,12 @@ export default function CabinetForm({ company }: { company: Company }) {
       </Field>
       {channel === 'telegram' && (
         <Field id="tg" label="Telegram @username" error={err.tg}>
-          <input id="tg" name="tg" className="form-input" defaultValue={company.notify_telegram ?? ''} placeholder="@your_brand" />
+          <input id="tg" name="tg" className="form-input" defaultValue={company.notify_telegram ?? ''} placeholder="@your_brand" maxLength={33} />
         </Field>
       )}
       {channel === 'whatsapp' && (
         <Field id="wa" label="Номер WhatsApp" error={err.wa}>
-          <input id="wa" name="wa" className="form-input" defaultValue={company.notify_whatsapp ?? ''} placeholder="+380671234567" />
+          <input id="wa" name="wa" className="form-input" defaultValue={company.notify_whatsapp ?? ''} placeholder="+380671234567" maxLength={20} />
         </Field>
       )}
 

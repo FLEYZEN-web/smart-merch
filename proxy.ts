@@ -20,12 +20,20 @@ export async function proxy(req: NextRequest) {
   });
   const { data } = await supabase.auth.getUser();
 
+  const redirectWithCookies = (target: string) => {
+    const redirectRes = NextResponse.redirect(new URL(target, req.url));
+    res.cookies.getAll().forEach((cookie) => {
+      redirectRes.cookies.set(cookie);
+    });
+    return redirectRes;
+  };
+
   const path = req.nextUrl.pathname;
   if (!data.user && path.startsWith('/cabinet')) {
-    return NextResponse.redirect(new URL('/login', req.url));
+    return redirectWithCookies('/login');
   }
   if (data.user && (path === '/login' || path === '/register')) {
-    return NextResponse.redirect(new URL('/cabinet', req.url));
+    return redirectWithCookies('/cabinet');
   }
   return res;
 }

@@ -11,11 +11,19 @@ export default async function CabinetPage() {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect('/login');
 
-  const { data: company } = await supabase.from('companies').select('*').eq('id', auth.user.id).single();
+  const { data: company, error } = await supabase
+    .from('companies')
+    .select('*')
+    .eq('id', auth.user.id)
+    .maybeSingle();
 
   return (
     <AuthShell title="Особистий кабінет" sub={auth.user.email ?? ''}>
-      {company ? (
+      {error ? (
+        <p className="form-error" style={{ display: 'block' }}>
+          Не вдалося завантажити профіль через помилку бази даних. Спробуйте оновити сторінку пізніше.
+        </p>
+      ) : company ? (
         <CabinetForm company={company as Company} />
       ) : (
         <p className="form-error" style={{ display: 'block' }}>

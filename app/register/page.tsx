@@ -21,10 +21,13 @@ export default function RegisterPage() {
 
     const v: Record<string, string> = {};
     if (company.length < 2) v.company = 'Вкажіть назву компанії';
+    else if (company.length > 120) v.company = 'Максимум 120 символів';
     if (name.length < 2) v.name = "Вкажіть ім'я контактної особи";
-    if (!/^\S+@\S+\.\S+$/.test(email)) v.email = 'Введіть коректний email';
+    else if (name.length > 100) v.name = 'Максимум 100 символів';
+    if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) v.email = 'Введіть коректний email';
     if (!PHONE_RE.test(phone)) v.phone = 'Формат: +380 (XX) XXX-XX-XX';
     if (password.length < 8) v.password = 'Щонайменше 8 символів';
+    else if (password.length > 128) v.password = 'Максимум 128 символів';
     setErr(v);
     if (Object.keys(v).length) return;
 
@@ -32,12 +35,12 @@ export default function RegisterPage() {
     let error: { message: string } | null;
     try {
       ({ error } = await supabaseBrowser().auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${location.origin}/auth/callback`,
-        data: { company_name: company, contact_name: name, phone },
-      },
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${location.origin}/auth/callback`,
+          data: { company_name: company, contact_name: name, phone },
+        },
       }));
     } catch {
       error = { message: 'network' };
@@ -59,19 +62,19 @@ export default function RegisterPage() {
     <AuthShell title="Реєстрація компанії" sub="Створіть кабінет, щоб отримувати сповіщення та аналітику.">
       <form onSubmit={onSubmit} noValidate>
         <Field id="company" label="Назва компанії" error={err.company}>
-          <input id="company" name="company" className="form-input" autoComplete="organization" />
+          <input id="company" name="company" className="form-input" autoComplete="organization" maxLength={120} />
         </Field>
         <Field id="name" label="Контактна особа" error={err.name}>
-          <input id="name" name="name" className="form-input" autoComplete="name" />
+          <input id="name" name="name" className="form-input" autoComplete="name" maxLength={100} />
         </Field>
         <Field id="email" label="Email" error={err.email}>
-          <input id="email" name="email" type="email" className="form-input" autoComplete="email" />
+          <input id="email" name="email" type="email" className="form-input" autoComplete="email" maxLength={254} />
         </Field>
         <Field id="phone" label="Телефон" error={err.phone}>
-          <input id="phone" name="phone" className="form-input" placeholder="+380 (__) ___-__-__" autoComplete="tel" />
+          <input id="phone" name="phone" className="form-input" placeholder="+380 (__) ___-__-__" autoComplete="tel" maxLength={25} />
         </Field>
         <Field id="password" label="Пароль" error={err.password}>
-          <input id="password" name="password" type="password" className="form-input" autoComplete="new-password" />
+          <input id="password" name="password" type="password" className="form-input" autoComplete="new-password" maxLength={128} />
         </Field>
         {err.form && <p className="form-error" role="alert" style={{ display: 'block' }}>{err.form}</p>}
         <button type="submit" className="btn btn--primary btn--full" disabled={busy}>
