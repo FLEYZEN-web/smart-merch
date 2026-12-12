@@ -54,6 +54,9 @@ export const metadata: Metadata = {
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   manifest: '/site.webmanifest',
+  verification: {
+    google: 'FNAW_Yd0TLrHZL-wrMkCFXq1uVKhxV0tgev3wNZTzGA',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
