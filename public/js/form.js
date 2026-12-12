@@ -12,6 +12,9 @@
     const nicheSelect = document.getElementById('orderNiche');
     const contactInput = document.getElementById('orderContact');
     const submitBtn = document.getElementById('orderSubmitBtn');
+    const apiErrorBox = document.getElementById('orderApiError');
+    const apiErrorText = document.getElementById('orderApiErrorText');
+    const retryBtn = document.getElementById('orderRetryBtn');
     const successBox = document.getElementById('orderSuccess');
     const resetBtn = document.getElementById('orderResetBtn');
     const contextPill = document.getElementById('orderContextPill');
@@ -22,6 +25,31 @@
 
     const ac = new AbortController();
     const sig = { signal: ac.signal };
+    let isSubmitting = false;
+
+    function hideApiError() {
+      if (apiErrorBox) apiErrorBox.hidden = true;
+      if (apiErrorText) apiErrorText.textContent = '';
+    }
+
+    function showApiError(message) {
+      if (apiErrorBox && apiErrorText) {
+        apiErrorText.textContent = message;
+        apiErrorBox.hidden = false;
+      } else {
+        setFieldState(contactInput, false, message);
+      }
+    }
+
+    function setSubmitting(loading) {
+      isSubmitting = loading;
+      if (!submitBtn) return;
+      submitBtn.disabled = loading;
+      submitBtn.classList.toggle('btn--loading', loading);
+      submitBtn.setAttribute('aria-busy', loading ? 'true' : 'false');
+      submitBtn.textContent = loading ? 'Надсилаємо...' : 'Надіслати →';
+      if (retryBtn) retryBtn.disabled = loading;
+    }
 
     function setFieldState(input, isValid, errorMessage) {
       const wrapper = input.closest('.form-field');
@@ -130,6 +158,7 @@
             const nextPos = caretPosForDigitIndex(formatted, digitsBefore);
             contactInput.setSelectionRange(nextPos, nextPos);
             clearFieldState(contactInput);
+            hideApiError();
           }
         }
       },
@@ -139,6 +168,7 @@
     contactInput.addEventListener(
       'input',
       function (event) {
+        hideApiError();
         const val = contactInput.value;
         if (!val.trim()) {
           clearFieldState(contactInput);
@@ -211,13 +241,30 @@
       return true;
     }
 
-    nameInput.addEventListener('input', function () { clearFieldState(nameInput); }, sig);
-    nicheSelect.addEventListener('change', function () { clearFieldState(nicheSelect); }, sig);
+    nameInput.addEventListener('input', function () { clearFieldState(nameInput); hideApiError(); }, sig);
+    nicheSelect.addEventListener('change', function () { clearFieldState(nicheSelect); hideApiError(); }, sig);
+
+    if (retryBtn) {
+      retryBtn.addEventListener(
+        'click',
+        function () {
+          if (isSubmitting) return;
+          if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          } else {
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          }
+        },
+        sig
+      );
+    }
 
     form.addEventListener(
       'submit',
       function (event) {
         event.preventDefault();
+        if (isSubmitting) return;
+        hideApiError();
 
         const okName = validateName();
         const okNiche = validateNiche();
@@ -229,8 +276,7 @@
           return;
         }
 
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Надсилаємо...';
+        setSubmitting(true);
 
         const params = new URLSearchParams(window.location.search);
         const payload = {
@@ -275,24 +321,28 @@
               }
               throw new Error('fail');
             }
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Надіслати →';
+            setSubmitting(false);
             form.hidden = true;
             if (successBox) successBox.hidden = false;
           })
           .catch(function (err) {
             if (err && err.name === 'AbortError') return;
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Надіслати →';
-            let msg = 'Не вдалося надіслати. Спробуйте ще раз або напишіть у Telegram.';
+            setSubmitting(false);
+            if (err && err.message === 'invalid_contact') {
+              setFieldState(
+                contactInput,
+                false,
+                'Перевірте контакт: +380 (XX) XXX-XX-XX або @username (літера на початку, 4–32 символи).'
+              );
+              return;
+            }
+            let msg = 'Не вдалося надіслати заявку. Перевірте інтернет або спробуйте ще раз.';
             if (err && err.message === 'rate') {
               msg = 'Забагато спроб. Спробуйте за кілька хвилин.';
-            } else if (err && err.message === 'invalid_contact') {
-              msg = 'Перевірте контакт: +380 (XX) XXX-XX-XX або @username (літера на початку, 4–32 символи).';
             } else if (err && err.message === 'invalid_input') {
               msg = 'Перевірте заповнені поля та спробуйте ще раз.';
             }
-            setFieldState(contactInput, false, msg);
+            showApiError(msg);
           });
       },
       sig
@@ -306,6 +356,7 @@
           clearFieldState(nameInput);
           clearFieldState(nicheSelect);
           clearFieldState(contactInput);
+          hideApiError();
           if (contextPill) contextPill.hidden = true;
           if (successBox) successBox.hidden = true;
           form.hidden = false;
@@ -323,6 +374,7 @@
           form.hidden = false;
           if (successBox) successBox.hidden = true;
         }
+        hideApiError();
         if (detail.niche && nicheSelect.querySelector('option[value="' + detail.niche + '"]')) {
           nicheSelect.value = detail.niche;
           clearFieldState(nicheSelect);

@@ -511,6 +511,7 @@
                     class="form-input"
                     placeholder="Як до вас звертатися?"
                     autocomplete="name"
+                    maxlength="100"
                     aria-required="true"
                     aria-invalid="false"
                   >
@@ -538,6 +539,7 @@
                     class="form-input"
                     placeholder="+380 (__) ___-__-__ або @username"
                     autocomplete="tel"
+                    maxlength="64"
                     aria-required="true"
                     aria-invalid="false"
                   >
@@ -549,6 +551,13 @@
                   <input type="checkbox" name="engraving" checked>
                   <span>Додати персональне гравіювання та налаштування Telegram-бота</span>
                 </label>
+
+                <div id="orderApiError" class="state-banner state-banner--error state-banner--compact" role="alert" hidden>
+                  <p id="orderApiErrorText" class="state-banner__text"></p>
+                  <button id="orderRetryBtn" type="button" class="btn btn--secondary btn--sm">
+                    Спробувати ще раз
+                  </button>
+                </div>
 
                 <button id="orderSubmitBtn" type="submit" class="btn btn--primary btn--full">
                   Надіслати →

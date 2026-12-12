@@ -1,9 +1,16 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import AuthShell from '@/components/AuthShell';
 import CabinetForm, { type Company } from './CabinetForm';
+import RetryButton from './RetryButton';
 import { supabaseServer } from '@/lib/supabase/server';
 
-export const metadata = { title: 'Кабінет — SMART MERCH' };
+export const metadata: Metadata = {
+  title: 'Особистий кабінет',
+  description: 'Керування профілем компанії, сповіщеннями та щомісячною аналітикою SMART MERCH.',
+  alternates: { canonical: '/cabinet' },
+  robots: { index: false, follow: false },
+};
 export const dynamic = 'force-dynamic';
 
 export default async function CabinetPage() {
@@ -20,15 +27,27 @@ export default async function CabinetPage() {
   return (
     <AuthShell title="Особистий кабінет" sub={auth.user.email ?? ''}>
       {error ? (
-        <p className="form-error" style={{ display: 'block' }}>
-          Не вдалося завантажити профіль через помилку бази даних. Спробуйте оновити сторінку пізніше.
-        </p>
+        <div className="state-banner state-banner--error" role="alert">
+          <p className="state-banner__title">Не вдалося завантажити профіль</p>
+          <p className="state-banner__text">
+            Сталася тимчасова помилка бази даних. Перевірте з&apos;єднання та спробуйте ще раз.
+          </p>
+          <div className="state-banner__actions">
+            <RetryButton />
+          </div>
+        </div>
       ) : company ? (
         <CabinetForm company={company as Company} />
       ) : (
-        <p className="form-error" style={{ display: 'block' }}>
-          Профіль не знайдено. Перевірте, що SQL-міграція companies виконана.
-        </p>
+        <div className="state-banner state-banner--empty" role="status">
+          <p className="state-banner__title">Профіль компанії ще не створено</p>
+          <p className="state-banner__text">
+            Дані компанії поки відсутні. Перевірте, що SQL-міграція companies виконана, або оновіть сторінку.
+          </p>
+          <div className="state-banner__actions">
+            <RetryButton />
+          </div>
+        </div>
       )}
       <form action="/auth/signout" method="post" style={{ marginTop: 16 }}>
         <button className="btn btn--secondary btn--sm" type="submit">Вийти</button>

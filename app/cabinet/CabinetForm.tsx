@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@/components/AuthShell';
 import { supabaseBrowser } from '@/lib/supabase/browser';
@@ -14,6 +14,7 @@ export type Company = {
 
 export default function CabinetForm({ company }: { company: Company }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [channel, setChannel] = useState(company.notify_channel);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -21,6 +22,7 @@ export default function CabinetForm({ company }: { company: Company }) {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     setSaved(false);
     const f = new FormData(e.currentTarget);
     const company_name = String(f.get('company_name')).trim();
@@ -59,13 +61,13 @@ export default function CabinetForm({ company }: { company: Company }) {
       error = e;
     }
     setBusy(false);
-    if (error) return setErr({ form: 'Не вдалося зберегти. Спробуйте ще раз.' });
+    if (error) return setErr({ form: 'Не вдалося зберегти зміни. Перевірте з\'єднання та спробуйте ще раз.' });
     setSaved(true);
     router.refresh();
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form ref={formRef} onSubmit={onSubmit} noValidate>
       <Field id="company_name" label="Назва компанії" error={err.company_name}>
         <input id="company_name" name="company_name" className="form-input" defaultValue={company.company_name} maxLength={120} />
       </Field>
@@ -83,6 +85,13 @@ export default function CabinetForm({ company }: { company: Company }) {
           <option value="whatsapp">WhatsApp</option>
         </select>
       </Field>
+      {channel === 'none' && (
+        <div className="state-banner state-banner--empty state-banner--compact" role="status">
+          <p className="state-banner__text">
+            Канали сповіщень не підключені. Оберіть Telegram або WhatsApp, щоб миттєво отримувати нових клієнтів.
+          </p>
+        </div>
+      )}
       {channel === 'telegram' && (
         <Field id="tg" label="Telegram @username" error={err.tg}>
           <input id="tg" name="tg" className="form-input" defaultValue={company.notify_telegram ?? ''} placeholder="@your_brand" maxLength={33} />
@@ -97,9 +106,28 @@ export default function CabinetForm({ company }: { company: Company }) {
       <label className="form-checkbox"><input type="checkbox" name="notify_daily" defaultChecked={company.notify_daily} /><span>Щоденні сповіщення про нових клієнтів</span></label>
       <label className="form-checkbox"><input type="checkbox" name="monthly_report" defaultChecked={company.monthly_report} /><span>Щомісячний аналітичний звіт на email</span></label>
 
-      {err.form && <p className="form-error" role="alert" style={{ display: 'block' }}>{err.form}</p>}
-      {saved && <p role="status" style={{ color: 'var(--color-success)' }}>Збережено ✓</p>}
-      <button type="submit" className="btn btn--primary btn--full" disabled={busy}>{busy ? 'Зберігаємо...' : 'Зберегти'}</button>
+      {err.form && (
+        <div className="state-banner state-banner--error state-banner--compact" role="alert">
+          <p className="state-banner__text">{err.form}</p>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            disabled={busy}
+            onClick={() => formRef.current?.requestSubmit()}
+          >
+            Спробувати ще раз
+          </button>
+        </div>
+      )}
+      {saved && <p role="status" style={{ color: 'var(--color-success)', marginBottom: 12 }}>Збережено ✓</p>}
+      <button
+        type="submit"
+        className={`btn btn--primary btn--full${busy ? ' btn--loading' : ''}`}
+        disabled={busy}
+        aria-busy={busy}
+      >
+        {busy ? 'Зберігаємо...' : 'Зберегти'}
+      </button>
     </form>
   );
 }
