@@ -14,6 +14,13 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function CabinetPage() {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+    !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim()
+  ) {
+    redirect('/login');
+  }
+
   const supabase = await supabaseServer();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect('/login');
