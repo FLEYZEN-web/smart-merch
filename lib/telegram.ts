@@ -23,8 +23,8 @@ const NICHES: Record<string, string> = {
 
 /** Returns true if delivered. Never throws: a failed alert must not fail the lead. */
 export async function notifyNewLead(l: LeadAlert): Promise<boolean> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
   if (!token || !chatId) return false;
 
   const lines = [
@@ -45,8 +45,12 @@ export async function notifyNewLead(l: LeadAlert): Promise<boolean> {
       body: JSON.stringify({ chat_id: chatId, text: lines.join('\n'), parse_mode: 'HTML' }),
       signal: AbortSignal.timeout(5000),
     });
+    if (!res.ok) {
+      console.error('[telegram] sendMessage error', res.status, await res.text());
+    }
     return res.ok;
-  } catch {
+  } catch (e) {
+    console.error('[telegram] failed', e);
     return false;
   }
 }

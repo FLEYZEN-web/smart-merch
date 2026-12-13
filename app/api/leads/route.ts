@@ -1,14 +1,12 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { notifyNewLead } from '@/lib/telegram';
 import { emailNewLead } from '@/lib/email';
+import { PHONE_RE, TG_RE } from '@/lib/validation';
 
 export const runtime = 'nodejs';
-
-const PHONE_RE = /^\+380 \(\d{2}\) \d{3}-\d{2}-\d{2}$/;
-const TG_RE = /^@[A-Za-z][A-Za-z0-9_]{3,31}$/;
 
 const opt = (n: number) => z.string().trim().max(n).optional().nullable();
 
@@ -26,6 +24,60 @@ const Body = z.object({
 });
 
 const RATE_LIMIT = 5; // submissions per IP per 10 minutes
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_MEMORY_KEYS = 5000;
+const PRUNE_INTERVAL_MS = 5 * 60 * 1000;
+
+const memoryHits = new Map<string, number[]>();
+let lastPruneAt = Date.now();
+
+function pruneMemoryHits(now: number): void {
+  if (now - lastPruneAt < PRUNE_INTERVAL_MS && memoryHits.size < MAX_MEMORY_KEYS) return;
+  lastPruneAt = now;
+  for (const [key, timestamps] of memoryHits) {
+    const recent = timestamps.filter((ts) => now - ts < WINDOW_MS);
+    if (recent.length === 0) {
+      memoryHits.delete(key);
+    } else {
+      memoryHits.set(key, recent);
+    }
+  }
+  while (memoryHits.size >= MAX_MEMORY_KEYS) {
+    const oldestKey = memoryHits.keys().next().value;
+    if (!oldestKey) break;
+    memoryHits.delete(oldestKey);
+  }
+}
+
+function isMemoryRateLimited(ipHash: string): boolean {
+  const now = Date.now();
+  pruneMemoryHits(now);
+  const recent = (memoryHits.get(ipHash) ?? []).filter((ts) => now - ts < WINDOW_MS);
+  if (recent.length >= RATE_LIMIT) {
+    memoryHits.set(ipHash, recent);
+    return true;
+  }
+  recent.push(now);
+  memoryHits.set(ipHash, recent);
+  return false;
+}
+
+function extractClientIp(req: Request): string {
+  // Prefer proxy-controlled single-IP headers over client-spoofable x-forwarded-for head.
+  const trusted =
+    req.headers.get('x-vercel-forwarded-for') ??
+    req.headers.get('cf-connecting-ip') ??
+    req.headers.get('x-real-ip');
+  if (trusted?.trim()) {
+    return trusted.split(',').map((s) => s.trim()).filter(Boolean).at(-1) ?? 'unknown';
+  }
+  const xff = req.headers.get('x-forwarded-for');
+  if (xff) {
+    // Use rightmost IP appended by the reverse proxy rather than the client-controlled leftmost value.
+    return xff.split(',').map((s) => s.trim()).filter(Boolean).at(-1) ?? 'unknown';
+  }
+  return 'unknown';
+}
 
 export async function POST(req: Request) {
   let json: unknown;
@@ -45,68 +97,101 @@ export async function POST(req: Request) {
   const contactType = PHONE_RE.test(d.contact) ? 'phone' : TG_RE.test(d.contact) ? 'telegram' : null;
   if (!contactType) return NextResponse.json({ error: 'invalid_contact' }, { status: 400 });
 
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const ip = extractClientIp(req);
   const ipHash = createHash('sha256')
     .update((process.env.IP_HASH_SALT ?? '') + ip)
     .digest('hex');
 
-  try {
-    const db = supabaseAdmin();
+  // Synchronous in-memory gate runs before any async DB work to prevent burst race conditions
+  // and protect the endpoint even if Supabase is unavailable or errors on count.
+  if (isMemoryRateLimited(ipHash)) {
+    return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+  }
 
-    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    const { count } = await db
-      .from('leads')
-      .select('id', { count: 'exact', head: true })
-      .eq('ip_hash', ipHash)
-      .gte('created_at', since);
-    if ((count ?? 0) >= RATE_LIMIT) {
-      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+  const hasSupabase = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SECRET_KEY?.trim(),
+  );
+
+  let db: ReturnType<typeof supabaseAdmin> | null = null;
+  let leadId: string | null = null;
+  let savedToDb = false;
+
+  if (hasSupabase) {
+    try {
+      db = supabaseAdmin();
+      const since = new Date(Date.now() - WINDOW_MS).toISOString();
+      const { count, error: countError } = await db
+        .from('leads')
+        .select('id', { count: 'exact', head: true })
+        .eq('ip_hash', ipHash)
+        .gte('created_at', since);
+
+      if (countError || count === null) {
+        throw countError ?? new Error('rate_limit_count_failed');
+      }
+      if (count >= RATE_LIMIT) {
+        return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+      }
+
+      const { data, error } = await db
+        .from('leads')
+        .insert({
+          name: d.name,
+          niche: d.niche,
+          contact: d.contact,
+          contact_type: contactType,
+          engraving: d.engraving,
+          product_context: d.product || null,
+          utm_source: d.utm_source || null,
+          utm_medium: d.utm_medium || null,
+          utm_campaign: d.utm_campaign || null,
+          referrer: d.referrer || null,
+          ip_hash: ipHash,
+          user_agent: req.headers.get('user-agent')?.slice(0, 300) ?? null,
+        })
+        .select('id')
+        .single();
+      if (error || !data) throw error ?? new Error('insert failed');
+      leadId = data.id;
+      savedToDb = true;
+    } catch (e) {
+      // Fall back to alerts so a DB issue never drops a lead (memory rate limit already enforced above).
+      console.error('[leads] supabase failed, falling back to alerts', e);
     }
+  }
 
-    const { data, error } = await db
-      .from('leads')
-      .insert({
-        name: d.name,
-        niche: d.niche,
-        contact: d.contact,
-        contact_type: contactType,
-        engraving: d.engraving,
-        product_context: d.product || null,
-        utm_source: d.utm_source || null,
-        utm_medium: d.utm_medium || null,
-        utm_campaign: d.utm_campaign || null,
-        referrer: d.referrer || null,
-        ip_hash: ipHash,
-        user_agent: req.headers.get('user-agent')?.slice(0, 300) ?? null,
-      })
-      .select('id')
-      .single();
-    if (error || !data) throw error ?? new Error('insert failed');
+  const info = {
+    id: leadId ?? randomUUID(),
+    name: d.name,
+    niche: d.niche,
+    contact: d.contact,
+    contactType,
+    product: d.product,
+    engraving: d.engraving,
+    utmSource: d.utm_source,
+    utmCampaign: d.utm_campaign,
+  };
 
-    // Alerts are best-effort and independent: one failing never blocks the other
-    // or the lead (already saved). Awaited so serverless hosts don't cut them off.
-    const info = {
-      id: data.id,
-      name: d.name,
-      niche: d.niche,
-      contact: d.contact,
-      contactType,
-      product: d.product,
-      engraving: d.engraving,
-      utmSource: d.utm_source,
-      utmCampaign: d.utm_campaign,
-    };
-    const [tg] = await Promise.allSettled([
-      notifyNewLead(info),
-      emailNewLead({ ...info, utmMedium: d.utm_medium }),
-    ]);
-    if (tg.status === 'fulfilled' && tg.value) {
-      await db.from('leads').update({ telegram_notified: true }).eq('id', data.id);
+  const [tg, email] = await Promise.allSettled([
+    notifyNewLead(info),
+    emailNewLead({ ...info, utmMedium: d.utm_medium }),
+  ]);
+
+  const tgOk = tg.status === 'fulfilled' && tg.value;
+  const emailOk = email.status === 'fulfilled' && email.value;
+
+  if (savedToDb && db && leadId && tgOk) {
+    try {
+      await db.from('leads').update({ telegram_notified: true }).eq('id', leadId);
+    } catch (e) {
+      console.error('[leads] failed to update telegram_notified', e);
     }
+  }
 
-    return NextResponse.json({ ok: true });
-  } catch (e) {
-    console.error('[leads] failed', e);
+  if (!savedToDb && !tgOk && !emailOk) {
+    console.error('[leads] neither DB nor alert channels delivered the lead');
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
+
+  return NextResponse.json({ ok: true });
 }
