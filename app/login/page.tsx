@@ -5,12 +5,6 @@ import { useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { authMessage } from '@/lib/validation';
 
-const MERCH_TYPES = [
-  { num: '01', name: 'Пахучки' },
-  { num: '02', name: 'Мікрофібра' },
-  { num: '03', name: 'Ручки' },
-];
-
 export default function LoginPage() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -101,28 +95,15 @@ export default function LoginPage() {
               {busy ? 'Входимо...' : 'Увійти до кабінету →'}
             </button>
 
+            <Link href="/register" className="btn btn--secondary btn--full" style={{ marginTop: 10 }}>
+              Зареєструвати компанію
+            </Link>
+
             <p className="auth-login__footnote">
-              Ще не маєте доступу? Зверніться до команди SMART MERCH для отримання доступу
+              Виникли проблеми зі входом? Зверніться до команди SMART MERCH
             </p>
           </form>
         </div>
-
-        <aside className="auth-login__panel">
-          <p className="auth-login__panel-eyebrow">SMART MERCH / BUSINESS</p>
-          <h2 className="auth-login__panel-title">Від сканування до нового клієнта</h2>
-          <p className="auth-login__panel-text">
-            Три види мерчу. Три окремі джерела. Один кабінет для керування.
-          </p>
-          {MERCH_TYPES.map((item) => (
-            <div className="auth-login__panel-item" key={item.num}>
-              <span className="auth-login__panel-item-num">{item.num}</span>
-              <span className="auth-login__panel-item-name">{item.name}</span>
-            </div>
-          ))}
-          <p className="auth-login__panel-footnote">
-            Доступ надає команда SMART MERCH після оплати.
-          </p>
-        </aside>
       </div>
     </main>
   );

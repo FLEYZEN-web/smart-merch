@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { useState } from 'react';
 import AuthShell, { Field } from '@/components/AuthShell';
 import { supabaseBrowser } from '@/lib/supabase/browser';
-import { PHONE_RE, authMessage, formatUaPhone } from '@/lib/validation';
+import { PHONE_RE, authMessage, formatUaPhone, maskUaPhoneInput } from '@/lib/validation';
 
 export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [alreadyExists, setAlreadyExists] = useState(false);
   const [err, setErr] = useState<Record<string, string>>({});
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -33,22 +34,45 @@ export default function RegisterPage() {
 
     setBusy(true);
     let error: { message: string } | null;
+    let identitiesCount: number | null = null;
     try {
-      ({ error } = await supabaseBrowser().auth.signUp({
+      const res = await supabaseBrowser().auth.signUp({
         email,
         password,
         options: {
           emailRedirectTo: `${location.origin}/auth/callback`,
           data: { company_name: company, contact_name: name, phone },
         },
-      }));
+      });
+      error = res.error;
+      identitiesCount = res.data.user?.identities?.length ?? null;
     } catch {
       error = { message: 'network' };
     }
     setBusy(false);
-    if (error) return setErr({ form: authMessage(error.message) });
+
+    if (error) {
+      if (error.message.toLowerCase().includes('already')) return setAlreadyExists(true);
+      return setErr({ form: authMessage(error.message) });
+    }
+    // Supabase does not surface an error for an email that is already
+    // registered and confirmed (to avoid leaking which emails exist) — a
+    // user object with an empty identities list is the documented signal.
+    if (identitiesCount === 0) return setAlreadyExists(true);
     setDone(true);
   }
+
+  if (alreadyExists)
+    return (
+      <AuthShell title="Акаунт вже існує" sub="Користувач із таким email вже зареєстрований.">
+        <p className="form-card__sub">
+          Спробуйте увійти з вашим паролем, або скористайтесь відновленням доступу на сторінці входу.
+        </p>
+        <Link href="/login" className="btn btn--primary btn--full" style={{ marginTop: 16 }}>
+          До входу →
+        </Link>
+      </AuthShell>
+    );
 
   if (done)
     return (
@@ -71,7 +95,19 @@ export default function RegisterPage() {
           <input id="email" name="email" type="email" className="form-input" autoComplete="email" maxLength={254} />
         </Field>
         <Field id="phone" label="Телефон" error={err.phone}>
-          <input id="phone" name="phone" className="form-input" placeholder="+380 (__) ___-__-__" autoComplete="tel" maxLength={25} />
+          <input
+            id="phone"
+            name="phone"
+            type="tel"
+            inputMode="numeric"
+            className="form-input"
+            placeholder="+380 (__) ___-__-__"
+            autoComplete="tel"
+            maxLength={20}
+            onInput={(e) => {
+              e.currentTarget.value = maskUaPhoneInput(e.currentTarget.value);
+            }}
+          />
         </Field>
         <Field id="password" label="Пароль" error={err.password}>
           <input id="password" name="password" type="password" className="form-input" autoComplete="new-password" maxLength={128} />

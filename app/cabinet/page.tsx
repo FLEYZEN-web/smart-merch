@@ -1,10 +1,11 @@
 import { redirect } from 'next/navigation';
 import AuthShell from '@/components/AuthShell';
-import CabinetForm, { type Company } from './CabinetForm';
 import { supabaseServer } from '@/lib/supabase/server';
 
 export const metadata = { title: 'Кабінет — SMART MERCH' };
 export const dynamic = 'force-dynamic';
+
+type CompanyPreview = { company_name: string; contact_name: string };
 
 export default async function CabinetPage() {
   const supabase = await supabaseServer();
@@ -13,22 +14,48 @@ export default async function CabinetPage() {
 
   const { data: company, error } = await supabase
     .from('companies')
-    .select('*')
+    .select('company_name, contact_name')
     .eq('id', auth.user.id)
-    .maybeSingle();
+    .maybeSingle<CompanyPreview>();
+
+  const username = company?.contact_name || auth.user.email?.split('@')[0] || 'Користувач';
 
   return (
-    <AuthShell title="Особистий кабінет" sub={auth.user.email ?? ''}>
+    <AuthShell title="Особистий кабінет" sub={auth.user.email ?? ''} badge="DEMO">
       {error ? (
         <p className="form-error" style={{ display: 'block' }}>
           Не вдалося завантажити профіль через помилку бази даних. Спробуйте оновити сторінку пізніше.
         </p>
-      ) : company ? (
-        <CabinetForm company={company as Company} />
       ) : (
-        <p className="form-error" style={{ display: 'block' }}>
-          Профіль не знайдено. Перевірте, що SQL-міграція companies виконана.
-        </p>
+        <>
+          <div className="form-field">
+            <span className="form-label">Ім&rsquo;я користувача</span>
+            <p className="form-card__sub" style={{ fontSize: 16, color: 'var(--color-text-primary)' }}>
+              {username}
+            </p>
+          </div>
+
+          {company?.company_name && (
+            <div className="form-field">
+              <span className="form-label">Компанія</span>
+              <p className="form-card__sub" style={{ fontSize: 16, color: 'var(--color-text-primary)' }}>
+                {company.company_name}
+              </p>
+            </div>
+          )}
+
+          <div className="form-field">
+            <span className="form-label">Email</span>
+            <p className="form-card__sub" style={{ fontSize: 16, color: 'var(--color-text-primary)' }}>
+              {auth.user.email}
+            </p>
+          </div>
+
+          <p className="auth-login__footnote">
+            Це демо-версія кабінету з мінімальними даними. Статистика мерчу, заявки та повні
+            налаштування профілю з&rsquo;являться тут пізніше.
+          </p>
+        </>
       )}
       <form action="/auth/signout" method="post" style={{ marginTop: 16 }}>
         <button className="btn btn--secondary btn--sm" type="submit">Вийти</button>

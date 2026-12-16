@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@/components/AuthShell';
 import { supabaseBrowser } from '@/lib/supabase/browser';
-import { PHONE_RE, TG_RE, WA_RE, formatUaPhone } from '@/lib/validation';
+import { PHONE_RE, TG_RE, WA_RE, formatUaPhone, maskUaPhoneInput } from '@/lib/validation';
 
 export type Company = {
   id: string; company_name: string; contact_name: string; phone: string | null;
@@ -73,7 +73,19 @@ export default function CabinetForm({ company }: { company: Company }) {
         <input id="contact_name" name="contact_name" className="form-input" defaultValue={company.contact_name} maxLength={100} />
       </Field>
       <Field id="phone" label="Телефон" error={err.phone}>
-        <input id="phone" name="phone" className="form-input" defaultValue={company.phone ?? ''} placeholder="+380 (__) ___-__-__" maxLength={25} />
+        <input
+          id="phone"
+          name="phone"
+          type="tel"
+          inputMode="numeric"
+          className="form-input"
+          defaultValue={company.phone ?? ''}
+          placeholder="+380 (__) ___-__-__"
+          maxLength={20}
+          onInput={(e) => {
+            e.currentTarget.value = maskUaPhoneInput(e.currentTarget.value);
+          }}
+        />
       </Field>
 
       <Field id="channel" label="Де отримувати щоденні сповіщення">

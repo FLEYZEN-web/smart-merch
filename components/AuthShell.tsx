@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
 export default function AuthShell({
-  title, sub, children,
-}: { title: string; sub: string; children: React.ReactNode }) {
+  title, sub, badge, children,
+}: { title: string; sub: string; badge?: string; children: React.ReactNode }) {
   return (
     <main className="container" style={{ maxWidth: 520, padding: '48px 20px 80px' }}>
       <Link href="/" className="header__logo" style={{ display: 'inline-block', marginBottom: 32 }}>
@@ -14,6 +14,7 @@ export default function AuthShell({
             <h1 className="form-card__title">{title}</h1>
             <p className="form-card__sub">{sub}</p>
           </div>
+          {badge && <span className="form-card__demo-badge">{badge}</span>}
         </div>
         {children}
       </div>
