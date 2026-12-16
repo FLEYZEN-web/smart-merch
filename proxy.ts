@@ -29,7 +29,7 @@ export async function proxy(req: NextRequest) {
   };
 
   const path = req.nextUrl.pathname;
-  if (!data.user && path.startsWith('/cabinet')) {
+  if (!data.user && (path.startsWith('/cabinet') || path === '/onboarding')) {
     return redirectWithCookies('/login');
   }
   if (data.user && (path === '/login' || path === '/register')) {
@@ -38,4 +38,4 @@ export async function proxy(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ['/cabinet/:path*', '/login', '/register'] };
+export const config = { matcher: ['/cabinet/:path*', '/onboarding', '/login', '/register'] };

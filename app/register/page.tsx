@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import AuthShell, { Field } from '@/components/AuthShell';
+import GoogleButton from '@/components/GoogleButton';
+import NicheFields, { readNiche } from '@/components/NicheFields';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { PHONE_RE, authMessage, formatUaPhone } from '@/lib/validation';
 
@@ -20,8 +22,9 @@ export default function RegisterPage() {
     const email = String(f.get('email')).trim();
     const password = String(f.get('password'));
     const phone = formatUaPhone(String(f.get('phone')));
+    const nicheData = readNiche(f);
 
-    const v: Record<string, string> = {};
+    const v: Record<string, string> = { ...nicheData.errors };
     if (company.length < 2) v.company = 'Вкажіть назву компанії';
     else if (company.length > 120) v.company = 'Максимум 120 символів';
     if (name.length < 2) v.name = "Вкажіть ім'я контактної особи";
@@ -41,7 +44,13 @@ export default function RegisterPage() {
         password,
         options: {
           emailRedirectTo: `${location.origin}/auth/callback`,
-          data: { company_name: company, contact_name: name, phone },
+          data: {
+            company_name: company,
+            contact_name: name,
+            phone,
+            niche: nicheData.niche,
+            niche_other: nicheData.niche_other,
+          },
         },
       }));
     } catch {
@@ -62,10 +71,12 @@ export default function RegisterPage() {
 
   return (
     <AuthShell title="Реєстрація компанії" sub="Створіть кабінет, щоб отримувати сповіщення та аналітику.">
+      <GoogleButton label="Зареєструватися через Google" />
       <form ref={formRef} onSubmit={onSubmit} noValidate>
         <Field id="company" label="Назва компанії" error={err.company}>
           <input id="company" name="company" className="form-input" autoComplete="organization" maxLength={120} />
         </Field>
+        <NicheFields errors={err} />
         <Field id="name" label="Контактна особа" error={err.name}>
           <input id="name" name="name" className="form-input" autoComplete="name" maxLength={100} />
         </Field>
