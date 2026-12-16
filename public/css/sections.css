@@ -1520,6 +1520,34 @@
   }
 }
 
+/* Niche select: muted placeholder, readable options, "Інше" reveal field */
+.form-select:has(option[value=""]:checked) {
+  color: var(--color-text-muted);
+}
+
+.form-select option {
+  background: var(--color-card);
+  color: var(--color-text-primary);
+}
+
+.form-select option:disabled {
+  color: var(--color-text-muted);
+}
+
+.form-field[hidden] {
+  display: none;
+}
+
+.form-field--reveal:not([hidden]) {
+  animation: fadeSlideUp 0.22s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-field--reveal:not([hidden]) {
+    animation: none;
+  }
+}
+
 /* ==========================================================================
    RESPONSIVE BREAKPOINTS (Tablet <= 1023px, Mobile <= 599px)
    ========================================================================== */

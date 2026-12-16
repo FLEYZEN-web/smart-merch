@@ -521,12 +521,31 @@
                 <div class="form-field">
                   <label for="orderNiche" class="form-label">Ніша бізнесу <span>*</span></label>
                   <select id="orderNiche" name="niche" class="form-select" aria-required="true" aria-invalid="false">
-                    <option value="">Оберіть нішу бізнесу</option>
+                    <option value="" disabled selected>Оберіть нішу бізнесу</option>
                     <option value="barber">Барбершоп / салон</option>
                     <option value="cafe">Кафе / бар / магазин</option>
                     <option value="auto">Автобізнес / сервіс</option>
+                    <option value="school">Школа / навчальний заклад</option>
+                    <option value="online_school">Онлайн-школа</option>
                     <option value="other">Інше</option>
                   </select>
+                  <span class="form-error" role="alert"></span>
+                </div>
+
+                <div id="orderNicheOtherField" class="form-field form-field--reveal" hidden>
+                  <label for="orderNicheOther" class="form-label">Ваша ніша <span>*</span></label>
+                  <input
+                    id="orderNicheOther"
+                    name="niche_other"
+                    type="text"
+                    class="form-input"
+                    placeholder="Наприклад: фітнес-клуб, квітковий магазин"
+                    autocomplete="off"
+                    maxlength="80"
+                    aria-required="true"
+                    aria-invalid="false"
+                  >
+                  <span class="form-hint">Коротко опишіть ваш бізнес</span>
                   <span class="form-error" role="alert"></span>
                 </div>
 
