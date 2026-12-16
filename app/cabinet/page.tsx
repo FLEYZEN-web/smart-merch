@@ -1,13 +1,26 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import AuthShell from '@/components/AuthShell';
 import { supabaseServer } from '@/lib/supabase/server';
 
-export const metadata = { title: 'Кабінет — SMART MERCH' };
+export const metadata: Metadata = {
+  title: 'Особистий кабінет',
+  description: 'Керування профілем компанії, сповіщеннями та щомісячною аналітикою SMART MERCH.',
+  alternates: { canonical: '/cabinet' },
+  robots: { index: false, follow: false },
+};
 export const dynamic = 'force-dynamic';
 
 type CompanyPreview = { company_name: string; contact_name: string };
 
 export default async function CabinetPage() {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+    !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim()
+  ) {
+    redirect('/login');
+  }
+
   const supabase = await supabaseServer();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect('/login');

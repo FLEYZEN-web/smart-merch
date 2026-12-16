@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@/components/AuthShell';
+import NicheFields, { readNiche } from '@/components/NicheFields';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { PHONE_RE, TG_RE, WA_RE, formatUaPhone, maskUaPhoneInput } from '@/lib/validation';
 
@@ -10,10 +11,12 @@ export type Company = {
   notify_channel: 'telegram' | 'whatsapp' | 'none';
   notify_telegram: string | null; notify_whatsapp: string | null;
   notify_daily: boolean; monthly_report: boolean;
+  niche?: string | null; niche_other?: string | null;
 };
 
 export default function CabinetForm({ company }: { company: Company }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [channel, setChannel] = useState(company.notify_channel);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -21,6 +24,7 @@ export default function CabinetForm({ company }: { company: Company }) {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     setSaved(false);
     const f = new FormData(e.currentTarget);
     const company_name = String(f.get('company_name')).trim();
@@ -30,7 +34,10 @@ export default function CabinetForm({ company }: { company: Company }) {
     const tg = String(f.get('tg') ?? '').trim();
     const wa = String(f.get('wa') ?? '').replace(/[\s()-]/g, '');
 
-    const v: Record<string, string> = {};
+    // Niche is edited only once the DB has the column (migration 20261216000000).
+    const hasNiche = 'niche' in company;
+    const nicheData = readNiche(f);
+    const v: Record<string, string> = hasNiche ? { ...nicheData.errors } : {};
     if (company_name.length < 2) v.company_name = 'Вкажіть назву компанії';
     else if (company_name.length > 120) v.company_name = 'Максимум 120 символів';
     if (contact_name.length < 2) v.contact_name = "Вкажіть ім'я";
@@ -53,22 +60,26 @@ export default function CabinetForm({ company }: { company: Company }) {
           notify_whatsapp: channel === 'whatsapp' ? wa : null,
           notify_daily: f.get('notify_daily') === 'on',
           monthly_report: f.get('monthly_report') === 'on',
+          ...(hasNiche ? { niche: nicheData.niche, niche_other: nicheData.niche_other } : {}),
         })
         .eq('id', company.id));
     } catch (e) {
       error = e;
     }
     setBusy(false);
-    if (error) return setErr({ form: 'Не вдалося зберегти. Спробуйте ще раз.' });
+    if (error) return setErr({ form: 'Не вдалося зберегти зміни. Перевірте з\'єднання та спробуйте ще раз.' });
     setSaved(true);
     router.refresh();
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form ref={formRef} onSubmit={onSubmit} noValidate>
       <Field id="company_name" label="Назва компанії" error={err.company_name}>
         <input id="company_name" name="company_name" className="form-input" defaultValue={company.company_name} maxLength={120} />
       </Field>
+      {'niche' in company && (
+        <NicheFields defaultNiche={company.niche} defaultOther={company.niche_other} errors={err} />
+      )}
       <Field id="contact_name" label="Контактна особа" error={err.contact_name}>
         <input id="contact_name" name="contact_name" className="form-input" defaultValue={company.contact_name} maxLength={100} />
       </Field>
@@ -95,6 +106,13 @@ export default function CabinetForm({ company }: { company: Company }) {
           <option value="whatsapp">WhatsApp</option>
         </select>
       </Field>
+      {channel === 'none' && (
+        <div className="state-banner state-banner--empty state-banner--compact" role="status">
+          <p className="state-banner__text">
+            Канали сповіщень не підключені. Оберіть Telegram або WhatsApp, щоб миттєво отримувати нових клієнтів.
+          </p>
+        </div>
+      )}
       {channel === 'telegram' && (
         <Field id="tg" label="Telegram @username" error={err.tg}>
           <input id="tg" name="tg" className="form-input" defaultValue={company.notify_telegram ?? ''} placeholder="@your_brand" maxLength={33} />
@@ -109,9 +127,28 @@ export default function CabinetForm({ company }: { company: Company }) {
       <label className="form-checkbox"><input type="checkbox" name="notify_daily" defaultChecked={company.notify_daily} /><span>Щоденні сповіщення про нових клієнтів</span></label>
       <label className="form-checkbox"><input type="checkbox" name="monthly_report" defaultChecked={company.monthly_report} /><span>Щомісячний аналітичний звіт на email</span></label>
 
-      {err.form && <p className="form-error" role="alert" style={{ display: 'block' }}>{err.form}</p>}
-      {saved && <p role="status" style={{ color: 'var(--color-success)' }}>Збережено ✓</p>}
-      <button type="submit" className="btn btn--primary btn--full" disabled={busy}>{busy ? 'Зберігаємо...' : 'Зберегти'}</button>
+      {err.form && (
+        <div className="state-banner state-banner--error state-banner--compact" role="alert">
+          <p className="state-banner__text">{err.form}</p>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            disabled={busy}
+            onClick={() => formRef.current?.requestSubmit()}
+          >
+            Спробувати ще раз
+          </button>
+        </div>
+      )}
+      {saved && <p role="status" style={{ color: 'var(--color-success)', marginBottom: 12 }}>Збережено ✓</p>}
+      <button
+        type="submit"
+        className={`btn btn--primary btn--full${busy ? ' btn--loading' : ''}`}
+        disabled={busy}
+        aria-busy={busy}
+      >
+        {busy ? 'Зберігаємо...' : 'Зберегти'}
+      </button>
     </form>
   );
 }

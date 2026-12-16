@@ -1,22 +1,29 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { authMessage } from '@/lib/validation';
 
 export default function LoginPage() {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [canRetry, setCanRetry] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
+    setErr('');
+    setCanRetry(false);
+
     const f = new FormData(e.currentTarget);
     const email = String(f.get('email')).trim();
     const password = String(f.get('password'));
     if (!email || !password) return setErr('Введіть email і пароль');
+
     setBusy(true);
     let error: { message: string } | null;
     try {
@@ -25,7 +32,13 @@ export default function LoginPage() {
       error = { message: 'network' };
     }
     setBusy(false);
-    if (error) return setErr(authMessage(error.message));
+    if (error) {
+      setErr(authMessage(error.message));
+      // Retry makes sense for a transient/server/network error, not for a
+      // wrong password — there the user needs to type something different.
+      setCanRetry(error.message === 'network' || !error.message.includes('Invalid login'));
+      return;
+    }
     router.replace('/cabinet');
     router.refresh();
   }
@@ -47,7 +60,7 @@ export default function LoginPage() {
             Керуйте своїм мерчем, переглядайте статистику та отримуйте нові заявки в одному місці
           </p>
 
-          <form onSubmit={onSubmit} noValidate>
+          <form ref={formRef} onSubmit={onSubmit} noValidate>
             <div className="form-field">
               <label htmlFor="email" className="form-label">Логін або email</label>
               <input
@@ -89,9 +102,28 @@ export default function LoginPage() {
               Забули пароль?
             </Link>
 
-            {err && <p className="form-error" role="alert" style={{ display: 'block' }}>{err}</p>}
+            {err && (
+              <div className="state-banner state-banner--error state-banner--compact" role="alert">
+                <p className="state-banner__text">{err}</p>
+                {canRetry && (
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    disabled={busy}
+                    onClick={() => formRef.current?.requestSubmit()}
+                  >
+                    Спробувати ще раз
+                  </button>
+                )}
+              </div>
+            )}
 
-            <button type="submit" className="btn btn--primary btn--full" disabled={busy}>
+            <button
+              type="submit"
+              className={`btn btn--primary btn--full${busy ? ' btn--loading' : ''}`}
+              disabled={busy}
+              aria-busy={busy}
+            >
               {busy ? 'Входимо...' : 'Увійти до кабінету →'}
             </button>
 

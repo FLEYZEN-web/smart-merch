@@ -4,21 +4,25 @@ export default function AuthShell({
   title, sub, badge, children,
 }: { title: string; sub: string; badge?: string; children: React.ReactNode }) {
   return (
-    <main className="container" style={{ maxWidth: 520, padding: '48px 20px 80px' }}>
-      <Link href="/" className="header__logo" style={{ display: 'inline-block', marginBottom: 32 }}>
-        SMART MERCH<span>.</span>
-      </Link>
-      <div className="form-card">
-        <div className="form-card__head">
-          <div>
-            <h1 className="form-card__title">{title}</h1>
-            <p className="form-card__sub">{sub}</p>
+    <div className="auth-shell">
+      <header className="container auth-shell__header">
+        <Link href="/" className="header__logo auth-shell__logo">
+          SMART MERCH<span>.</span>
+        </Link>
+      </header>
+      <main className="container auth-shell__main">
+        <div className="form-card">
+          <div className="form-card__head">
+            <div className="auth-shell__heading">
+              <h1 className="form-card__title">{title}</h1>
+              {sub && <p className="form-card__sub auth-shell__sub">{sub}</p>}
+            </div>
+            {badge && <span className="form-card__demo-badge">{badge}</span>}
           </div>
-          {badge && <span className="form-card__demo-badge">{badge}</span>}
+          {children}
         </div>
-        {children}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 
