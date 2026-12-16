@@ -1,4 +1,5 @@
 import 'server-only';
+import { nicheLabel } from '@/lib/niches';
 
 // Email via Resend's HTTP API (https://resend.com). No SDK needed.
 // Free tier is enough for lead alerts. Without a verified domain Resend only
@@ -33,6 +34,7 @@ export type LeadEmail = {
   id: string;
   name: string;
   niche: string;
+  nicheOther?: string | null;
   contact: string;
   contactType: string;
   product?: string | null;
@@ -42,12 +44,6 @@ export type LeadEmail = {
   utmCampaign?: string | null;
 };
 
-const NICHES: Record<string, string> = {
-  barber: 'Барбершоп / салон',
-  cafe: 'Кафе / бар / магазин',
-  auto: 'Автобізнес / сервіс',
-  other: 'Інше',
-};
 
 export async function emailNewLead(l: LeadEmail): Promise<boolean> {
   const to = (process.env.TEAM_EMAIL ?? '')
@@ -58,7 +54,7 @@ export async function emailNewLead(l: LeadEmail): Promise<boolean> {
 
   const rows: [string, string][] = [
     ["Ім'я", l.name],
-    ['Ніша', NICHES[l.niche] ?? l.niche],
+    ['Ніша', nicheLabel(l.niche, l.nicheOther)],
     [l.contactType === 'phone' ? 'Телефон' : 'Telegram', l.contact],
     ['Обраний товар / розрахунок', l.product ?? '—'],
     ['Гравіювання та бот', l.engraving ? 'так' : 'ні'],
@@ -78,7 +74,7 @@ export async function emailNewLead(l: LeadEmail): Promise<boolean> {
 
   return sendEmail({
     to,
-    subject: `Нова заявка: ${cleanHeader(l.name)} (${cleanHeader(NICHES[l.niche] ?? l.niche)})`,
+    subject: `Нова заявка: ${cleanHeader(l.name)} (${cleanHeader(nicheLabel(l.niche, l.nicheOther))})`,
     html,
     text: rows.map(([k, v]) => `${k}: ${v}`).join('\n'),
   });

@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase-server';
 import { notifyNewLead } from '@/lib/telegram';
 import { emailNewLead } from '@/lib/email';
 import { PHONE_RE, TG_RE } from '@/lib/validation';
+import { NICHES, NICHE_OTHER_MAX, validateNicheOther } from '@/lib/niches';
 
 export const runtime = 'nodejs';
 
@@ -12,7 +13,8 @@ const opt = (n: number) => z.string().trim().max(n).optional().nullable();
 
 const Body = z.object({
   name: z.string().trim().min(2).max(100),
-  niche: z.enum(['barber', 'cafe', 'auto', 'other']),
+  niche: z.enum(NICHES),
+  niche_other: z.string().trim().max(NICHE_OTHER_MAX).optional().nullable(),
   contact: z.string().trim().min(4).max(64),
   engraving: z.boolean().default(true),
   product: opt(300),
@@ -97,6 +99,11 @@ export async function POST(req: Request) {
   const contactType = PHONE_RE.test(d.contact) ? 'phone' : TG_RE.test(d.contact) ? 'telegram' : null;
   if (!contactType) return NextResponse.json({ error: 'invalid_contact' }, { status: 400 });
 
+  const nicheOther = d.niche === 'other' ? (d.niche_other ?? '').trim() : null;
+  if (validateNicheOther(d.niche, nicheOther ?? '')) {
+    return NextResponse.json({ error: 'invalid_niche_other' }, { status: 400 });
+  }
+
   const ip = extractClientIp(req);
   const ipHash = createHash('sha256')
     .update((process.env.IP_HASH_SALT ?? '') + ip)
@@ -138,6 +145,8 @@ export async function POST(req: Request) {
         .insert({
           name: d.name,
           niche: d.niche,
+          // Only sent when used, so older DBs without the column keep accepting other niches.
+          ...(nicheOther ? { niche_other: nicheOther } : {}),
           contact: d.contact,
           contact_type: contactType,
           engraving: d.engraving,
@@ -164,6 +173,7 @@ export async function POST(req: Request) {
     id: leadId ?? randomUUID(),
     name: d.name,
     niche: d.niche,
+    nicheOther,
     contact: d.contact,
     contactType,
     product: d.product,
