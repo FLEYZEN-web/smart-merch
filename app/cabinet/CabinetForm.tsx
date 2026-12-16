@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@/components/AuthShell';
+import NicheFields, { readNiche } from '@/components/NicheFields';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { PHONE_RE, TG_RE, WA_RE, formatUaPhone } from '@/lib/validation';
 
@@ -10,6 +11,7 @@ export type Company = {
   notify_channel: 'telegram' | 'whatsapp' | 'none';
   notify_telegram: string | null; notify_whatsapp: string | null;
   notify_daily: boolean; monthly_report: boolean;
+  niche?: string | null; niche_other?: string | null;
 };
 
 export default function CabinetForm({ company }: { company: Company }) {
@@ -32,7 +34,10 @@ export default function CabinetForm({ company }: { company: Company }) {
     const tg = String(f.get('tg') ?? '').trim();
     const wa = String(f.get('wa') ?? '').replace(/[\s()-]/g, '');
 
-    const v: Record<string, string> = {};
+    // Niche is edited only once the DB has the column (migration 20261216000000).
+    const hasNiche = 'niche' in company;
+    const nicheData = readNiche(f);
+    const v: Record<string, string> = hasNiche ? { ...nicheData.errors } : {};
     if (company_name.length < 2) v.company_name = 'Вкажіть назву компанії';
     else if (company_name.length > 120) v.company_name = 'Максимум 120 символів';
     if (contact_name.length < 2) v.contact_name = "Вкажіть ім'я";
@@ -55,6 +60,7 @@ export default function CabinetForm({ company }: { company: Company }) {
           notify_whatsapp: channel === 'whatsapp' ? wa : null,
           notify_daily: f.get('notify_daily') === 'on',
           monthly_report: f.get('monthly_report') === 'on',
+          ...(hasNiche ? { niche: nicheData.niche, niche_other: nicheData.niche_other } : {}),
         })
         .eq('id', company.id));
     } catch (e) {
@@ -71,6 +77,9 @@ export default function CabinetForm({ company }: { company: Company }) {
       <Field id="company_name" label="Назва компанії" error={err.company_name}>
         <input id="company_name" name="company_name" className="form-input" defaultValue={company.company_name} maxLength={120} />
       </Field>
+      {'niche' in company && (
+        <NicheFields defaultNiche={company.niche} defaultOther={company.niche_other} errors={err} />
+      )}
       <Field id="contact_name" label="Контактна особа" error={err.contact_name}>
         <input id="contact_name" name="contact_name" className="form-input" defaultValue={company.contact_name} maxLength={100} />
       </Field>

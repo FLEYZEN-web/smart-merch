@@ -1,4 +1,5 @@
 import 'server-only';
+import { nicheLabel } from '@/lib/niches';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -6,6 +7,7 @@ export type LeadAlert = {
   id: string;
   name: string;
   niche: string;
+  nicheOther?: string | null;
   contact: string;
   contactType: string;
   product?: string | null;
@@ -14,12 +16,6 @@ export type LeadAlert = {
   utmCampaign?: string | null;
 };
 
-const NICHES: Record<string, string> = {
-  barber: 'Барбершоп / салон',
-  cafe: 'Кафе / бар / магазин',
-  auto: 'Автобізнес / сервіс',
-  other: 'Інше',
-};
 
 /** Returns true if delivered. Never throws: a failed alert must not fail the lead. */
 export async function notifyNewLead(l: LeadAlert): Promise<boolean> {
@@ -30,7 +26,7 @@ export async function notifyNewLead(l: LeadAlert): Promise<boolean> {
   const lines = [
     '🆕 <b>Нова заявка SMART MERCH</b>',
     `👤 ${esc(l.name)}`,
-    `🏷 ${esc(NICHES[l.niche] ?? l.niche)}`,
+    `🏷 ${esc(nicheLabel(l.niche, l.nicheOther))}`,
     `📞 ${esc(l.contact)} (${l.contactType})`,
     l.product ? `🛍 ${esc(l.product)}` : '',
     `✍️ Гравіювання/бот: ${l.engraving ? 'так' : 'ні'}`,

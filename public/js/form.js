@@ -10,6 +10,8 @@
     const form = document.getElementById('orderForm');
     const nameInput = document.getElementById('orderName');
     const nicheSelect = document.getElementById('orderNiche');
+    const nicheOtherField = document.getElementById('orderNicheOtherField');
+    const nicheOtherInput = document.getElementById('orderNicheOther');
     const contactInput = document.getElementById('orderContact');
     const submitBtn = document.getElementById('orderSubmitBtn');
     const apiErrorBox = document.getElementById('orderApiError');
@@ -218,6 +220,34 @@
       return true;
     }
 
+    // "Інше" reveals a short free-text field; other niches hide and clear it.
+    function syncNicheOther(focus) {
+      if (!nicheOtherField || !nicheOtherInput) return;
+      const isOther = nicheSelect.value === 'other';
+      nicheOtherField.hidden = !isOther;
+      if (!isOther) {
+        nicheOtherInput.value = '';
+        clearFieldState(nicheOtherInput);
+      } else if (focus) {
+        nicheOtherInput.focus();
+      }
+    }
+
+    function validateNicheOther() {
+      if (!nicheOtherInput || nicheSelect.value !== 'other') return true;
+      const val = nicheOtherInput.value.trim();
+      if (val.length < 2) {
+        setFieldState(nicheOtherInput, false, 'Коротко опишіть ваш бізнес (мінімум 2 символи)');
+        return false;
+      }
+      if (val.length > 80) {
+        setFieldState(nicheOtherInput, false, 'Максимум 80 символів');
+        return false;
+      }
+      setFieldState(nicheOtherInput, true);
+      return true;
+    }
+
     function validateContact() {
       const val = contactInput.value.trim();
       if (!val) {
@@ -242,7 +272,10 @@
     }
 
     nameInput.addEventListener('input', function () { clearFieldState(nameInput); hideApiError(); }, sig);
-    nicheSelect.addEventListener('change', function () { clearFieldState(nicheSelect); hideApiError(); }, sig);
+    nicheSelect.addEventListener('change', function () { clearFieldState(nicheSelect); syncNicheOther(true); hideApiError(); }, sig);
+    if (nicheOtherInput) {
+      nicheOtherInput.addEventListener('input', function () { clearFieldState(nicheOtherInput); hideApiError(); }, sig);
+    }
 
     if (retryBtn) {
       retryBtn.addEventListener(
@@ -268,9 +301,10 @@
 
         const okName = validateName();
         const okNiche = validateNiche();
+        const okNicheOther = okNiche ? validateNicheOther() : true;
         const okContact = validateContact();
 
-        if (!okName || !okNiche || !okContact) {
+        if (!okName || !okNiche || !okNicheOther || !okContact) {
           const firstInvalid = form.querySelector('.is-error');
           if (firstInvalid) firstInvalid.focus();
           return;
@@ -282,6 +316,7 @@
         const payload = {
           name: nameInput.value.trim(),
           niche: nicheSelect.value,
+          niche_other: nicheSelect.value === 'other' && nicheOtherInput ? nicheOtherInput.value.trim() : null,
           contact: contactInput.value.trim(),
           engraving: !!(form.elements.engraving && form.elements.engraving.checked),
           product: contextPill && !contextPill.hidden && contextText
@@ -316,6 +351,9 @@
               if (result.error === 'invalid_contact') {
                 throw new Error('invalid_contact');
               }
+              if (result.error === 'invalid_niche_other') {
+                throw new Error('invalid_niche_other');
+              }
               if (result.error === 'invalid_input') {
                 throw new Error('invalid_input');
               }
@@ -334,6 +372,10 @@
                 false,
                 'Перевірте контакт: +380 (XX) XXX-XX-XX або @username (літера на початку, 4–32 символи).'
               );
+              return;
+            }
+            if (err && err.message === 'invalid_niche_other' && nicheOtherInput) {
+              setFieldState(nicheOtherInput, false, 'Коротко опишіть ваш бізнес (2–80 символів)');
               return;
             }
             let msg = 'Не вдалося надіслати заявку. Перевірте інтернет або спробуйте ще раз.';
@@ -356,6 +398,7 @@
           clearFieldState(nameInput);
           clearFieldState(nicheSelect);
           clearFieldState(contactInput);
+          syncNicheOther(false);
           hideApiError();
           if (contextPill) contextPill.hidden = true;
           if (successBox) successBox.hidden = true;
@@ -378,6 +421,7 @@
         if (detail.niche && nicheSelect.querySelector('option[value="' + detail.niche + '"]')) {
           nicheSelect.value = detail.niche;
           clearFieldState(nicheSelect);
+          syncNicheOther(false);
         }
         if (detail.product && contextPill && contextText) {
           contextText.textContent = 'Обрано: ' + detail.product;
