@@ -31,10 +31,6 @@ export default async function CabinetPage() {
     .eq('id', auth.user.id)
     .maybeSingle();
 
-  // Google sign-ups finish their profile once (company name + niche). Skipped if the
-  // niche migration is not applied yet ('niche' column missing), so nothing breaks.
-  if (company && 'niche' in company && !company.niche) redirect('/onboarding');
-
   return (
     <AuthShell title="Особистий кабінет" sub={auth.user.email ?? ''}>
       {error ? (

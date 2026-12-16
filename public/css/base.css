@@ -266,36 +266,6 @@ textarea {
   word-break: break-word;
 }
 
-/* Google sign-in + "або" divider */
-.auth-google {
-  gap: 10px;
-}
-
-.auth-google__icon {
-  flex-shrink: 0;
-  background: #fff;
-  border-radius: 50%;
-  padding: 2px;
-  box-sizing: content-box;
-}
-
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 20px 0;
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--color-border);
-}
-
 /* Error, Empty & Recovery State Banners */
 .state-banner {
   display: flex;

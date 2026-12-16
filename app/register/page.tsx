@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import AuthShell, { Field } from '@/components/AuthShell';
-import GoogleButton from '@/components/GoogleButton';
 import NicheFields, { readNiche } from '@/components/NicheFields';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { PHONE_RE, authMessage, formatUaPhone } from '@/lib/validation';
@@ -71,7 +70,6 @@ export default function RegisterPage() {
 
   return (
     <AuthShell title="Реєстрація компанії" sub="Створіть кабінет, щоб отримувати сповіщення та аналітику.">
-      <GoogleButton label="Зареєструватися через Google" />
       <form ref={formRef} onSubmit={onSubmit} noValidate>
         <Field id="company" label="Назва компанії" error={err.company}>
           <input id="company" name="company" className="form-input" autoComplete="organization" maxLength={120} />

@@ -1,9 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import AuthShell, { Field } from '@/components/AuthShell';
-import GoogleButton from '@/components/GoogleButton';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 import { authMessage } from '@/lib/validation';
 
@@ -13,13 +12,6 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [canRetry, setCanRetry] = useState(false);
-
-  // /auth/callback sends ?error=oauth when Google sign-in was cancelled or failed.
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('error') === 'oauth') {
-      setErr('Вхід через Google не вдався або був скасований. Спробуйте ще раз.');
-    }
-  }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -51,7 +43,6 @@ export default function LoginPage() {
 
   return (
     <AuthShell title="Вхід до кабінету" sub="Увійдіть, щоб керувати сповіщеннями вашої компанії.">
-      <GoogleButton label="Увійти через Google" />
       <form ref={formRef} onSubmit={onSubmit} noValidate>
         <Field id="email" label="Email">
           <input id="email" name="email" type="email" className="form-input" autoComplete="email" maxLength={254} />

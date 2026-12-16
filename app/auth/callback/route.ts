@@ -1,19 +1,13 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabase/server';
 
-// Email-confirmation links and Google OAuth both land here: exchange the code for a
-// session, then go to /cabinet (which sends unfinished profiles to /onboarding).
+// Email-confirmation link lands here: exchange the code for a session.
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get('code');
   if (code) {
-    try {
-      const { error } = await (await supabaseServer()).auth.exchangeCodeForSession(code);
-      if (!error) return NextResponse.redirect(new URL('/cabinet', url.origin));
-    } catch (e) {
-      console.error('[auth/callback] exchange failed', e);
-    }
+    const { error } = await (await supabaseServer()).auth.exchangeCodeForSession(code);
+    if (!error) return NextResponse.redirect(new URL('/cabinet', url.origin));
   }
-  const failed = url.searchParams.has('error') || Boolean(code);
-  return NextResponse.redirect(new URL(failed ? '/login?error=oauth' : '/login', url.origin));
+  return NextResponse.redirect(new URL('/login', url.origin));
 }
